@@ -128,7 +128,7 @@ export function SolutionCard({
 
       {/* Solution Blocks */}
       <div className="mt-3 space-y-4">
-        {solution.solutionBlocks.map((block, bIdx) => (
+        {(solution.solutionBlocks || solution.blocks || []).map((block, bIdx) => (
           <BlockRenderer key={bIdx} block={block} />
         ))}
       </div>

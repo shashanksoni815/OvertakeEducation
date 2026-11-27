@@ -250,10 +250,17 @@ export async function getExerciseDetail(req: Request, res: Response): Promise<vo
     .lean();
 
   // All solutions in this exercise
-  const solutions = await Solution.find({ exerciseId: exercise._id, ...publishedFilter() })
+  const rawSolutions = await Solution.find({ exerciseId: exercise._id, ...publishedFilter() })
     .select('-__v -isSample')
     .sort({ order: 1, questionNumber: 1 })
     .lean();
+
+  const solutions = rawSolutions.map((sol) => ({
+    ...sol,
+    solutionBlocks: sol.blocks || [],
+    title: sol.questionText || `Question ${sol.questionNumber}`,
+    difficulty: (sol as any).difficulty || 'medium',
+  }));
 
   // Prev / next exercise
   const currentIdx = chapterExercises.findIndex((ex) => ex.slug === exerciseSlug);

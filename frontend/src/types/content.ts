@@ -74,16 +74,18 @@ export interface ExerciseItem {
 export interface SolutionItem {
   _id: string
   exerciseId: string
-  questionNumber: string
-  title: string
-  slug: string
+  questionNumber: number | string
+  title?: string
+  questionText?: string
+  slug?: string
   questionHtml?: string
   questionBlocks?: ContentBlock[]
-  solutionBlocks: ContentBlock[]
+  blocks?: ContentBlock[]
+  solutionBlocks?: ContentBlock[]
   hints?: string[]
   formulasUsed?: string[]
   commonMistakes?: string[]
-  difficulty: 'easy' | 'medium' | 'hard'
+  difficulty?: 'easy' | 'medium' | 'hard'
   marks?: number
   order: number
 }
