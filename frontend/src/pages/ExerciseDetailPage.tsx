@@ -1,0 +1,343 @@
+import { useState } from 'react'
+import { useParams, Link } from 'react-router-dom'
+import {
+  Printer,
+  CheckCircle,
+  ArrowLeft,
+  ArrowRight,
+  BookOpen,
+  List,
+  Sparkles,
+} from 'lucide-react'
+import { Breadcrumbs } from '@/components/Breadcrumbs'
+import { SEO } from '@/components/SEO'
+import { SolutionCard } from '@/components/content/SolutionCard'
+import { SkeletonBox } from '@/components/SkeletonLoader'
+import { NotFoundPage } from '@/pages/NotFoundPage'
+import { useExerciseDetail } from '@/hooks/useContent'
+import { useProgress, useToggleProgress } from '@/hooks/useUserData'
+import { cn } from '@/lib/cn'
+
+export function ExerciseDetailPage() {
+  const { classSlug, subjectSlug, chapterSlug, exerciseSlug } = useParams<{
+    classSlug: string
+    subjectSlug: string
+    chapterSlug: string
+    exerciseSlug: string
+  }>()
+
+  const { data, isLoading, error } = useExerciseDetail(
+    classSlug || '',
+    subjectSlug || '',
+    chapterSlug || '',
+    exerciseSlug || '',
+  )
+
+  const { data: progressRecords } = useProgress()
+  const toggleProgress = useToggleProgress()
+
+  if (isLoading) {
+    return (
+      <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+        <SkeletonBox className="h-8 w-60 mb-6" />
+        <SkeletonBox className="h-12 w-96 mb-4" />
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+          <div className="lg:col-span-4 space-y-4">
+            <SkeletonBox className="h-64 rounded-3xl" />
+          </div>
+          <div className="lg:col-span-8 space-y-6">
+            <SkeletonBox className="h-96 rounded-3xl" />
+            <SkeletonBox className="h-96 rounded-3xl" />
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  if (error || !data) {
+    return <NotFoundPage />
+  }
+
+  const {
+    class: classInfo,
+    subject,
+    chapter,
+    exercise,
+    chapterExercises,
+    solutions,
+    prevExercise,
+    nextExercise,
+    relatedChapters,
+  } = data
+
+  const isCompleted = Boolean(
+    progressRecords?.some(
+      (p) => p.exerciseId === exercise._id && p.status === 'completed',
+    ),
+  )
+
+  const handleToggleComplete = () => {
+    toggleProgress.mutate({
+      exerciseId: exercise._id,
+      subjectId: subject.slug,
+      status: isCompleted ? 'unmark' : 'completed',
+    })
+  }
+
+  const handlePrint = () => {
+    if (typeof window !== 'undefined') {
+      window.print()
+    }
+  }
+
+  // Schema.org Question / Answer structured data
+  const questionJsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'LearningResource',
+    name: `NCERT Solutions for Class ${classInfo.level} ${subject.name} Chapter ${chapter.chapterNumber} ${exercise.title}`,
+    educationalLevel: `Class ${classInfo.level}`,
+    learningResourceType: 'Practice Problem Solutions',
+  }
+
+  return (
+    <>
+      <SEO
+        title={`NCERT Solutions for Class ${classInfo.level} ${subject.name} Chapter ${chapter.chapterNumber} ${exercise.title}`}
+        description={`Step-by-step NCERT solutions for Class ${classInfo.level} ${subject.name} Chapter ${chapter.chapterNumber} ${chapter.title} ${exercise.title}. Complete working, formulas, and diagrams.`}
+        canonical={`/ncert-solutions/${classInfo.slug}/${subject.slug}/${chapter.slug}/${exercise.slug}`}
+        jsonLd={questionJsonLd}
+      />
+
+      {/* Breadcrumb Bar */}
+      <div className="border-b border-line bg-surface-alt/40 py-3 print:hidden">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <Breadcrumbs
+            items={[
+              { label: 'Home', href: '/' },
+              { label: 'NCERT Solutions', href: '/ncert-solutions' },
+              { label: classInfo.label, href: `/ncert-solutions/${classInfo.slug}` },
+              {
+                label: subject.name,
+                href: `/ncert-solutions/${classInfo.slug}/${subject.slug}`,
+              },
+              {
+                label: `Ch ${chapter.chapterNumber}`,
+                href: `/ncert-solutions/${classInfo.slug}/${subject.slug}/${chapter.slug}`,
+              },
+              { label: exercise.title, current: true },
+            ]}
+          />
+        </div>
+      </div>
+
+      {/* Print-only Header */}
+      <div className="hidden print:block p-4 border-b border-gray-400 mb-6">
+        <div className="flex justify-between items-center">
+          <h1 className="text-xl font-bold">Overtake Education - Free Learning</h1>
+          <span className="text-sm">www.overtakeeducation.com</span>
+        </div>
+        <p className="text-xs text-gray-600 mt-1">
+          {classInfo.label} • {subject.name} • Chapter {chapter.chapterNumber}: {chapter.title} • {exercise.title}
+        </p>
+      </div>
+
+      <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+          {/* Left Sidebar (Desktop Table of Contents & Exercises) */}
+          <aside className="lg:col-span-4 space-y-6 print:hidden">
+            {/* Exercise Switcher Box */}
+            <div className="card-surface rounded-3xl p-5 sticky top-20">
+              <div className="flex items-center justify-between border-b border-line pb-3">
+                <span className="text-xs font-bold uppercase tracking-wider text-muted">
+                  Chapter Exercises
+                </span>
+                <span className="rounded-full bg-primary-light px-2.5 py-0.5 text-[11px] font-bold text-primary">
+                  Ch {chapter.chapterNumber}
+                </span>
+              </div>
+
+              <div className="mt-3 space-y-1.5">
+                {chapterExercises.map((ex) => (
+                  <Link
+                    key={ex.slug}
+                    to={`/ncert-solutions/${classInfo.slug}/${subject.slug}/${chapter.slug}/${ex.slug}`}
+                    className={cn(
+                      'flex items-center justify-between rounded-xl px-3 py-2 text-xs font-bold transition-colors',
+                      ex.slug === exercise.slug
+                        ? 'bg-primary text-white shadow-xs'
+                        : 'text-ink hover:bg-surface-alt',
+                    )}
+                  >
+                    <span>{ex.title}</span>
+                    <span
+                      className={cn(
+                        'rounded-md px-1.5 py-0.5 text-[10px]',
+                        ex.slug === exercise.slug
+                          ? 'bg-white/20 text-white'
+                          : 'bg-surface-alt text-muted',
+                      )}
+                    >
+                      {ex.exerciseNumber}
+                    </span>
+                  </Link>
+                ))}
+              </div>
+
+              {/* Questions Index */}
+              {solutions.length > 0 && (
+                <div className="mt-5 border-t border-line pt-4">
+                  <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-muted mb-2.5">
+                    <List className="h-3.5 w-3.5" />
+                    <span>Questions in this Exercise</span>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {solutions.map((sol) => (
+                      <a
+                        key={sol._id}
+                        href={`#solution-${sol.slug || sol.questionNumber}`}
+                        className="flex h-8 w-8 items-center justify-center rounded-xl border border-line bg-surface text-xs font-bold text-ink transition-colors hover:border-primary hover:bg-primary-light hover:text-primary"
+                      >
+                        Q{sol.questionNumber}
+                      </a>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Action Buttons */}
+              <div className="mt-6 border-t border-line pt-4 space-y-2">
+                <button
+                  type="button"
+                  onClick={handleToggleComplete}
+                  disabled={toggleProgress.isPending}
+                  className={cn(
+                    'flex w-full items-center justify-center gap-2 rounded-xl py-2.5 text-xs font-bold transition-all shadow-xs',
+                    isCompleted
+                      ? 'border border-emerald-500/30 bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
+                      : 'border border-line bg-surface hover:bg-surface-alt text-ink',
+                  )}
+                >
+                  <CheckCircle className={cn('h-4 w-4', isCompleted && 'text-emerald-500')} />
+                  <span>{isCompleted ? 'Marked Completed' : 'Mark as Completed'}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handlePrint}
+                  className="flex w-full items-center justify-center gap-2 rounded-xl border border-line bg-surface-alt/70 py-2.5 text-xs font-bold text-ink hover:bg-surface-alt transition-colors"
+                >
+                  <Printer className="h-4 w-4 text-muted" />
+                  <span>Print Solutions</span>
+                </button>
+              </div>
+            </div>
+          </aside>
+
+          {/* Main Solutions Content Column */}
+          <main className="lg:col-span-8">
+            {/* Header info */}
+            <div className="card-surface rounded-3xl p-6 sm:p-7 mb-6 print:border-none print:shadow-none print:p-0">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-4">
+                <div className="flex items-center gap-2">
+                  <span className="rounded-full bg-primary-light px-3 py-1 text-xs font-bold text-primary">
+                    {classInfo.label} • {subject.name}
+                  </span>
+                  <span className="text-xs font-semibold text-muted">
+                    Chapter {chapter.chapterNumber}
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-2 print:hidden">
+                  <span className="text-xs font-semibold text-muted">
+                    {solutions.length} {solutions.length === 1 ? 'Solution' : 'Solutions'}
+                  </span>
+                </div>
+              </div>
+
+              <h1 className="mt-4 text-2xl sm:text-3xl font-black text-ink">
+                {exercise.title}: {chapter.title} Solutions
+              </h1>
+              {exercise.description && (
+                <p className="mt-2 text-xs sm:text-sm text-muted">
+                  {exercise.description}
+                </p>
+              )}
+            </div>
+
+            {/* Solutions List */}
+            {solutions.length === 0 ? (
+              <div className="card-surface rounded-3xl p-10 text-center">
+                <BookOpen className="mx-auto h-10 w-10 text-muted/40" />
+                <h3 className="mt-3 text-base font-bold text-ink">
+                  No solutions found for this exercise yet.
+                </h3>
+                <p className="mt-1 text-xs text-muted">
+                  Our teachers are actively authoring these step-by-step solutions. Check back shortly!
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-6">
+                {solutions.map((sol, index) => (
+                  <SolutionCard
+                    key={sol._id}
+                    solution={sol}
+                    exerciseId={exercise._id}
+                    chapterId={chapter.slug}
+                    subjectId={subject.slug}
+                    index={index}
+                  />
+                ))}
+              </div>
+            )}
+
+            {/* Prev / Next Exercise Navigation */}
+            <div className="mt-10 flex flex-wrap items-center justify-between gap-4 border-t border-line pt-6 print:hidden">
+              {prevExercise ? (
+                <Link
+                  to={`/ncert-solutions/${classInfo.slug}/${subject.slug}/${chapter.slug}/${prevExercise.slug}`}
+                  className="flex items-center gap-2 rounded-2xl border border-line bg-surface px-4 py-2.5 text-xs font-bold text-ink transition-colors hover:border-primary/50"
+                >
+                  <ArrowLeft className="h-4 w-4" />
+                  <span>Previous: {prevExercise.title}</span>
+                </Link>
+              ) : <div />}
+
+              {nextExercise ? (
+                <Link
+                  to={`/ncert-solutions/${classInfo.slug}/${subject.slug}/${chapter.slug}/${nextExercise.slug}`}
+                  className="flex items-center gap-2 rounded-2xl bg-primary px-4 py-2.5 text-xs font-bold text-white transition-opacity hover:opacity-90"
+                >
+                  <span>Next: {nextExercise.title}</span>
+                  <ArrowRight className="h-4 w-4" />
+                </Link>
+              ) : <div />}
+            </div>
+
+            {/* Related Chapters in Subject */}
+            {relatedChapters && relatedChapters.length > 0 && (
+              <div className="mt-12 card-surface rounded-3xl p-6 print:hidden">
+                <h3 className="text-sm font-bold uppercase tracking-wider text-muted mb-4">
+                  More Chapters in {subject.name}
+                </h3>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {relatedChapters.map((rel) => (
+                    <Link
+                      key={rel.slug}
+                      to={`/ncert-solutions/${classInfo.slug}/${subject.slug}/${rel.slug}`}
+                      className="flex items-center justify-between rounded-xl border border-line p-3 text-xs font-bold text-ink hover:border-primary/40 hover:bg-surface-alt transition-colors"
+                    >
+                      <span className="truncate">
+                        Ch {rel.chapterNumber}: {rel.title}
+                      </span>
+                      <ArrowRight className="h-3.5 w-3.5 text-muted shrink-0 ml-2" />
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            )}
+          </main>
+        </div>
+      </div>
+    </>
+  )
+}

@@ -1,0 +1,54 @@
+:root {
+  /* Brand Palette */
+  --color-primary: #4F46E5;
+  --color-primary-dark: #3730A3;
+  --color-primary-light: #EEF2FF;
+  --color-violet: #7C3AED;
+  --color-accent: #FF8A00;
+  --color-success: #10B981;
+  --color-sky: #38BDF8;
+  --color-rose: #F43F5E;
+
+  /* Light Theme Surfaces */
+  --color-bg: #F8FAFF;
+  --color-surface: #FFFFFF;
+  --color-surface-alt: #F1F5FF;
+  --color-text: #0F172A;
+  --color-muted: #64748B;
+  --color-border: #E2E8F0;
+
+  /* Hero Gradient */
+  --hero-gradient: linear-gradient(135deg, #4F46E5 0%, #7C3AED 55%, #FF8A00 130%);
+
+  /* Subject Colors */
+  --subject-maths: #4F46E5;
+  --subject-science: #10B981;
+  --subject-physics: #0EA5E9;
+  --subject-chemistry: #F59E0B;
+  --subject-biology: #22C55E;
+  --subject-english: #EC4899;
+  --subject-hindi: #EF4444;
+  --subject-social: #8B5CF6;
+  --subject-sanskrit: #F97316;
+  --subject-computer: #14B8A6;
+
+  /* Typography */
+  --font-heading: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  --font-body: 'Inter', system-ui, -apple-system, sans-serif;
+
+  /* Elevation */
+  --shadow-soft: 0 10px 30px -10px rgba(79, 70, 229, 0.14), 0 4px 12px -4px rgba(15, 23, 42, 0.06);
+  --shadow-card: 0 4px 20px -2px rgba(15, 23, 42, 0.06), 0 1px 3px 0 rgba(15, 23, 42, 0.04);
+}
+
+.dark {
+  --color-primary-light: rgba(79, 70, 229, 0.18);
+  --color-bg: #0B1020;
+  --color-surface: #131A2E;
+  --color-surface-alt: #18223C;
+  --color-text: #E5E7EB;
+  --color-muted: #94A3B8;
+  --color-border: #243049;
+  --shadow-soft: 0 14px 36px -12px rgba(0, 0, 0, 0.55);
+  --shadow-card: 0 6px 24px -4px rgba(0, 0, 0, 0.45);
+}

@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 200" width="500" height="200" role="img" aria-label="Electrostatic force diagram illustrating Coulomb's Law between two positive point charges separated by distance r">
+  <defs>
+    <marker id="arrow-left" viewBox="0 0 10 10" refX="2" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 10 1 L 0 5 L 10 9 z" fill="#EF4444" />
+    </marker>
+    <marker id="arrow-right" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#EF4444" />
+    </marker>
+    <marker id="dim-arrow-left" viewBox="0 0 10 10" refX="2" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+      <path d="M 10 2 L 0 5 L 10 8 z" fill="#64748B" />
+    </marker>
+    <marker id="dim-arrow-right" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto">
+      <path d="M 0 2 L 10 5 L 0 8 z" fill="#64748B" />
+    </marker>
+  </defs>
+
+  <rect width="100%" height="100%" fill="#F8FAFC" rx="12" />
+
+  <!-- Center line connecting charges -->
+  <line x1="80" y1="90" x2="420" y2="90" stroke="#CBD5E1" stroke-width="2" stroke-dasharray="4,4" />
+
+  <!-- Repulsive Force vector on q1 (pointing left) -->
+  <line x1="120" y1="90" x2="40" y2="90" stroke="#EF4444" stroke-width="3" marker-end="url(#arrow-left)" />
+  <text x="65" y="70" fill="#EF4444" font-family="system-ui, sans-serif" font-size="14px" font-weight="bold">F₁₂</text>
+
+  <!-- Charge q1 circle -->
+  <circle cx="160" cy="90" r="26" fill="#0EA5E9" stroke="#0284C7" stroke-width="2" />
+  <text x="160" y="95" fill="#FFFFFF" font-family="system-ui, sans-serif" font-size="16px" font-weight="bold" text-anchor="middle">+q₁</text>
+
+  <!-- Repulsive Force vector on q2 (pointing right) -->
+  <line x1="380" y1="90" x2="460" y2="90" stroke="#EF4444" stroke-width="3" marker-end="url(#arrow-right)" />
+  <text x="430" y="70" fill="#EF4444" font-family="system-ui, sans-serif" font-size="14px" font-weight="bold">F₂₁</text>
+
+  <!-- Charge q2 circle -->
+  <circle cx="340" cy="90" r="26" fill="#0EA5E9" stroke="#0284C7" stroke-width="2" />
+  <text x="340" y="95" fill="#FFFFFF" font-family="system-ui, sans-serif" font-size="16px" font-weight="bold" text-anchor="middle">+q₂</text>
+
+  <!-- Distance indicator r -->
+  <line x1="160" y1="145" x2="340" y2="145" stroke="#64748B" stroke-width="1.8" marker-start="url(#dim-arrow-left)" marker-end="url(#dim-arrow-right)" />
+  <line x1="160" y1="120" x2="160" y2="155" stroke="#94A3B8" stroke-width="1" />
+  <line x1="340" y1="120" x2="340" y2="155" stroke="#94A3B8" stroke-width="1" />
+  <text x="250" y="140" fill="#334155" font-family="system-ui, sans-serif" font-size="14px" font-weight="bold" text-anchor="middle">r</text>
+
+  <text x="250" y="180" fill="#0F172A" font-family="system-ui, sans-serif" font-size="13px" font-weight="600" text-anchor="middle">Coulomb's Law: F = (1 / 4πε₀) · (|q₁q₂| / r²)</text>
+</svg>
