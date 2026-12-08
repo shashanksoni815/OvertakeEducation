@@ -1,3 +1,4 @@
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { useParams, Link } from 'react-router-dom'
 import {
   ArrowLeft,
@@ -13,6 +14,11 @@ import { SEO } from '@/components/SEO'
 import { SkeletonBox } from '@/components/SkeletonLoader'
 import { NotFoundPage } from '@/pages/NotFoundPage'
 import { useChapterDetail, isNotFoundPayload } from '@/hooks/useContent'
+import { useRecordRecentView } from '@/hooks/useUserData'
+import { recordLocalRecentView } from '@/lib/recentViewsLocal'
+import { useAuthStore } from '@/store/authStore'
+
+const ChapterQuizSection = lazy(() => import('@/components/quiz/ChapterQuizSection'))
 import {
   SEO_TEMPLATES,
   buildArticleSchema,
@@ -33,6 +39,31 @@ export function ChapterDetailPage() {
     subjectSlug || '',
     chapterSlug || '',
   )
+  const [mounted, setMounted] = useState(false)
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated)
+  const recordRecentView = useRecordRecentView()
+
+  useEffect(() => {
+    setMounted(true)
+  }, [])
+
+  useEffect(() => {
+    if (!mounted || !data || isNotFoundPayload(data)) return
+    const item = {
+      targetType: 'chapter' as const,
+      classSlug: data.class.slug,
+      subjectSlug: data.subject.slug,
+      chapterSlug: data.chapter.slug,
+      exerciseSlug: '',
+      title: `Ch ${data.chapter.chapterNumber}: ${data.chapter.title}`,
+    }
+    if (isAuthenticated) {
+      recordRecentView.mutate(item)
+    } else {
+      recordLocalRecentView(item)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mounted, data && !isNotFoundPayload(data) ? data.chapter._id : null, isAuthenticated])
 
   if (isLoading) {
     return (
@@ -225,6 +256,17 @@ export function ChapterDetailPage() {
             ))}
           </div>
         </div>
+
+        {/* Chapter Quick Quiz (Client-only, hidden if < 5 published questions) */}
+        {mounted && (
+          <Suspense fallback={null}>
+            <ChapterQuizSection
+              classSlug={classInfo.slug}
+              subjectSlug={subject.slug}
+              chapterSlug={chapter.slug}
+            />
+          </Suspense>
+        )}
 
         {/* Chapter FAQs (if any) */}
         {chapter.faqs && chapter.faqs.length > 0 && (

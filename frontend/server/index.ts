@@ -72,9 +72,18 @@ function isAppShellPath(pathname: string): boolean {
   return (
     lower === '/admin' ||
     lower.startsWith('/admin/') ||
+    lower === '/dashboard' ||
+    lower.startsWith('/dashboard/') ||
+    lower.startsWith('/print/') ||
     lower === '/login' ||
     lower === '/signup' ||
     lower === '/account' ||
+    lower === '/verify-email' ||
+    lower === '/forgot-password' ||
+    lower === '/reset-password' ||
+    lower === '/guardian-consent' ||
+    lower === '/newsletter-confirm' ||
+    lower === '/unsubscribe' ||
     lower === '/preview' ||
     lower.startsWith('/preview/')
   )
@@ -82,7 +91,13 @@ function isAppShellPath(pathname: string): boolean {
 
 function isNonCacheablePath(pathname: string): boolean {
   const lower = pathname.toLowerCase()
-  return isAppShellPath(lower) || lower === '/search' || lower === '/404' || lower === '/500'
+  return (
+    isAppShellPath(lower) ||
+    lower === '/search' ||
+    lower === '/offline' ||
+    lower === '/404' ||
+    lower === '/500'
+  )
 }
 
 function hasFileExtension(pathname: string): boolean {
@@ -229,10 +244,18 @@ export async function createSsrServer(options: CreateSsrServerOptions = {}): Pro
         'Allow: /',
         'Disallow: /admin',
         'Disallow: /api',
+        'Disallow: /dashboard',
         'Disallow: /account',
         'Disallow: /login',
         'Disallow: /signup',
+        'Disallow: /print',
         'Disallow: /preview',
+        'Disallow: /verify-email',
+        'Disallow: /forgot-password',
+        'Disallow: /reset-password',
+        'Disallow: /guardian-consent',
+        'Disallow: /newsletter-confirm',
+        'Disallow: /unsubscribe',
         '',
         `Sitemap: ${siteUrl}/sitemap.xml`,
         '',
@@ -344,8 +367,8 @@ export async function createSsrServer(options: CreateSsrServerOptions = {}): Pro
             prodRenderFn ??
             (vite
               ? ((await vite.ssrLoadModule('/src/entry-server.tsx')).renderPage as NonNullable<
-                  CreateSsrServerOptions['renderOverride']
-                >)
+                CreateSsrServerOptions['renderOverride']
+              >)
               : undefined)
           if (checkFn) {
             const targetResult = await checkFn(redirectHit.target)
@@ -489,7 +512,7 @@ export async function createSsrServer(options: CreateSsrServerOptions = {}): Pro
 const isMainModule =
   process.argv[1] &&
   path.resolve(process.argv[1]).toLowerCase() ===
-    path.resolve(fileURLToPath(import.meta.url)).toLowerCase()
+  path.resolve(fileURLToPath(import.meta.url)).toLowerCase()
 
 if (isMainModule) {
   const port = Number(process.env.PORT) || 3000

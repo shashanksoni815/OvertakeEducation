@@ -29,6 +29,7 @@ import {
   WHY_OVERTAKE_FEATURES,
   type WhyFeature,
 } from '@/data/homeContent'
+import { useAuthStore } from '@/store/authStore'
 import { useClassDetail, usePopularChapters } from '@/hooks/useContent'
 import { cn } from '@/lib/cn'
 import { useUiStore } from '@/store/uiStore'
@@ -43,10 +44,27 @@ const WHY_ICON_MAP: Record<WhyFeature['iconName'], typeof Sparkles> = {
 }
 
 export function ClassSelectorSection() {
+  const [mounted, setMounted] = useState(false)
   const selectedBoard = useUiStore((s) => s.selectedBoard)
   const setSelectedBoard = useUiStore((s) => s.setSelectedBoard)
   const selectedClass = useUiStore((s) => s.selectedClass)
   const setSelectedClass = useUiStore((s) => s.setSelectedClass)
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated)
+  const preferredClass = useAuthStore((s) => s.user?.preferredClass)
+
+  useEffect(() => {
+    setMounted(true)
+  }, [])
+
+  // Personalize sort order only AFTER mount so SSR HTML stays identical for every visitor
+  const orderedClasses =
+    mounted && isAuthenticated && preferredClass
+      ? [...CLASSES].sort((a, b) => {
+          if (a.level === preferredClass) return -1
+          if (b.level === preferredClass) return 1
+          return 0
+        })
+      : CLASSES
 
   return (
     <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
@@ -89,8 +107,9 @@ export function ClassSelectorSection() {
       </div>
 
       <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {CLASSES.map((item) => {
+        {orderedClasses.map((item) => {
           const isSelected = selectedClass === item.level
+          const isUserClass = mounted && isAuthenticated && preferredClass === item.level
           return (
             <div
               key={item.level}
@@ -105,8 +124,12 @@ export function ClassSelectorSection() {
                   <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-primary-light font-heading text-base font-extrabold text-primary">
                     {item.level}
                   </span>
-                  {item.isBoardPriority ? (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-accent/15 px-2.5 py-1 text-[11px] font-bold text-accent">
+                  {isUserClass ? (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-primary-light px-2.5 py-1 text-[11px] font-bold text-primary">
+                      Your Class
+                    </span>
+                  ) : item.isBoardPriority ? (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-accent/15 px-2.5 py-1 text-[11px] font-bold text-[#9A3412] dark:text-[#FDBA74]">
                       <Flame className="h-3 w-3" />
                       Board Priority
                     </span>
@@ -211,13 +234,12 @@ export function SubjectsGridSection() {
                   <p className="mt-1 text-xs leading-relaxed text-muted">
                     {subject.description}
                   </p>
-                  <span
-                    className="mt-3 inline-block rounded-full px-2.5 py-0.5 text-[11px] font-bold"
-                    style={{
-                      backgroundColor: `${subject.color}18`,
-                      color: subject.color,
-                    }}
-                  >
+                  <span className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-surface-alt px-2.5 py-0.5 text-[11px] font-bold text-ink">
+                    <span
+                      className="h-2 w-2 rounded-full"
+                      style={{ backgroundColor: subject.color }}
+                      aria-hidden="true"
+                    />
                     {selectedBoard === 'cbse' ? 'CBSE' : 'MP Board'} • Class {selectedClass}
                   </span>
                 </div>
@@ -275,7 +297,7 @@ export function BoardSpecialStripSection() {
           <div className="flex flex-wrap gap-3">
             <Link
               to="/ncert-solutions/class-10"
-              className="inline-flex items-center gap-2 rounded-xl bg-[#FF8A00] px-5 py-3 text-sm font-bold text-white shadow-lg transition-transform hover:-translate-y-0.5"
+              className="inline-flex items-center gap-2 rounded-xl bg-[#FF8A00] px-5 py-3 text-sm font-bold text-slate-950 shadow-lg transition-transform hover:-translate-y-0.5"
             >
               Class 10 Solutions
               <ArrowRight className="h-4 w-4" />
@@ -328,7 +350,7 @@ export function PopularChaptersSection() {
                         {chapter.classSlug.replace('-', ' ').toUpperCase()}
                       </span>
                       {chapter.badge && (
-                        <span className="rounded-full bg-emerald-500/10 px-2.5 py-1 text-[11px] font-bold text-emerald-600 dark:text-emerald-400">
+                        <span className="rounded-full bg-emerald-500/10 px-2.5 py-1 text-[11px] font-bold text-emerald-800 dark:text-emerald-300">
                           {chapter.badge}
                         </span>
                       )}
@@ -372,7 +394,7 @@ export function PopularChaptersSection() {
                       <span className="inline-flex items-center gap-1.5 rounded-full bg-surface-alt px-2.5 py-1 text-[11px] font-bold text-ink">
                         {chapter.board === 'cbse' ? 'CBSE' : 'MP Board'} • Class {chapter.classLevel}
                       </span>
-                      <span className="rounded-full bg-emerald-500/10 px-2.5 py-1 text-[11px] font-bold text-emerald-600 dark:text-emerald-400">
+                      <span className="rounded-full bg-emerald-500/10 px-2.5 py-1 text-[11px] font-bold text-emerald-800 dark:text-emerald-300">
                         {chapter.badge}
                       </span>
                     </div>
@@ -620,7 +642,7 @@ export function TestimonialsCarouselSection() {
                   </h3>
                   <p className="text-xs text-muted">{currentTestimonial.boardTag}</p>
                 </div>
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-3 py-1 text-xs font-bold text-emerald-600 dark:text-emerald-400">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-3 py-1 text-xs font-bold text-emerald-800 dark:text-emerald-300">
                   <Award className="h-3.5 w-3.5" />
                   Sample Preview
                 </span>
@@ -725,14 +747,14 @@ export function NewsletterCtaSection() {
             </div>
             <button
               type="submit"
-              className="rounded-xl bg-[#FF8A00] px-6 py-3 text-sm font-bold text-white shadow-sm transition-colors hover:bg-[#e67c00]"
+              className="rounded-xl bg-[#FF8A00] px-6 py-3 text-sm font-bold text-slate-950 shadow-sm transition-colors hover:bg-[#e67c00]"
             >
               Subscribe Free
             </button>
           </form>
 
           {status === 'success' && (
-            <p className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+            <p className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-800 dark:text-emerald-300">
               <CheckCircle2 className="h-4 w-4" />
               Subscribed! (UI preview — backend mailing connects in a later phase.)
             </p>

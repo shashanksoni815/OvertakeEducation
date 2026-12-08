@@ -1,6 +1,7 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { SEO } from '@/components/SEO'
+import { fetchApi } from '@/lib/api'
 import { useAuthStore } from '@/store/authStore'
 import { Loader2, LogOut, User as UserIcon } from 'lucide-react'
 
@@ -14,8 +15,19 @@ export function AuthShellPage({ mode }: AuthShellPageProps) {
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [ageBand, setAgeBand] = useState<'under_18' | '18_plus'>('under_18')
+  const [preferredClass, setPreferredClass] = useState<number>(10)
+  const [guardianEmail, setGuardianEmail] = useState('')
+  const [guardianConsentRequired, setGuardianConsentRequired] = useState(false)
+  const [pendingNotice, setPendingNotice] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
+
+  useEffect(() => {
+    fetchApi<{ data: { guardianConsentRequired: boolean } }>('/api/auth/config')
+      .then((res) => setGuardianConsentRequired(Boolean(res.data?.guardianConsentRequired)))
+      .catch(() => {})
+  }, [])
 
   const pageTitle =
     mode === 'login'
@@ -27,14 +39,32 @@ export function AuthShellPage({ mode }: AuthShellPageProps) {
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()
     setError(null)
+    setPendingNotice(null)
     setLoading(true)
     try {
       if (mode === 'login') {
         await login(email, password)
+        navigate('/dashboard')
       } else {
-        await register(name, email, password)
+        const res = await register({
+          name,
+          email,
+          password,
+          ageBand,
+          preferredClass,
+          ...(guardianConsentRequired && ageBand === 'under_18' && guardianEmail
+            ? { guardianEmail }
+            : {}),
+        })
+        if (res.pendingGuardianConsent) {
+          setPendingNotice(
+            res.message ||
+              'Account created! Please ask your parent or guardian to confirm the link emailed to them.',
+          )
+          return
+        }
+        navigate('/dashboard')
       }
-      navigate('/ncert-solutions')
     } catch (err: any) {
       setError(err?.message || 'Authentication failed.')
     } finally {
@@ -105,6 +135,12 @@ export function AuthShellPage({ mode }: AuthShellPageProps) {
                   : '100% free student account for bookmarks and chapter tracking.'}
               </p>
 
+              {pendingNotice && (
+                <div className="rounded-xl bg-emerald-50 p-3 text-xs font-semibold text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">
+                  {pendingNotice}
+                </div>
+              )}
+
               {error && (
                 <div className="rounded-xl bg-rose-50 p-3 text-xs font-semibold text-rose-700 dark:bg-rose-950/40 dark:text-rose-300">
                   {error}
@@ -112,16 +148,66 @@ export function AuthShellPage({ mode }: AuthShellPageProps) {
               )}
 
               {mode === 'signup' && (
-                <div>
-                  <label className="block text-xs font-bold text-ink mb-1">Full Name</label>
-                  <input
-                    type="text"
-                    required
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    className="w-full rounded-xl border border-line bg-surface-alt px-3.5 py-2.5 text-sm text-ink"
-                  />
-                </div>
+                <>
+                  <div>
+                    <label className="block text-xs font-bold text-ink mb-1">Full Name</label>
+                    <input
+                      type="text"
+                      required
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                      className="w-full rounded-xl border border-line bg-surface-alt px-3.5 py-2.5 text-sm text-ink"
+                    />
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label htmlFor="shell-age" className="block text-xs font-bold text-ink mb-1">
+                        Age Band
+                      </label>
+                      <select
+                        id="shell-age"
+                        value={ageBand}
+                        onChange={(e) => setAgeBand(e.target.value as 'under_18' | '18_plus')}
+                        className="w-full rounded-xl border border-line bg-surface-alt px-3 py-2.5 text-xs font-semibold text-ink"
+                      >
+                        <option value="under_18">Under 18</option>
+                        <option value="18_plus">18 or older</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label htmlFor="shell-class" className="block text-xs font-bold text-ink mb-1">
+                        Class (optional)
+                      </label>
+                      <select
+                        id="shell-class"
+                        value={preferredClass}
+                        onChange={(e) => setPreferredClass(Number(e.target.value))}
+                        className="w-full rounded-xl border border-line bg-surface-alt px-3 py-2.5 text-xs font-semibold text-ink"
+                      >
+                        {[6, 7, 8, 9, 10, 11, 12].map((lvl) => (
+                          <option key={lvl} value={lvl}>
+                            Class {lvl}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+                  {guardianConsentRequired && ageBand === 'under_18' && (
+                    <div>
+                      <label htmlFor="shell-guardian" className="block text-xs font-bold text-ink mb-1">
+                        Parent / Guardian Email
+                      </label>
+                      <input
+                        id="shell-guardian"
+                        type="email"
+                        required
+                        value={guardianEmail}
+                        onChange={(e) => setGuardianEmail(e.target.value)}
+                        className="w-full rounded-xl border border-line bg-surface-alt px-3.5 py-2.5 text-sm text-ink"
+                      />
+                    </div>
+                  )}
+                </>
               )}
 
               <div>
@@ -136,7 +222,14 @@ export function AuthShellPage({ mode }: AuthShellPageProps) {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-ink mb-1">Password</label>
+                <div className="mb-1 flex items-center justify-between">
+                  <label className="block text-xs font-bold text-ink">Password</label>
+                  {mode === 'login' && (
+                    <Link to="/forgot-password" className="text-xs font-bold text-primary hover:underline">
+                      Forgot password?
+                    </Link>
+                  )}
+                </div>
                 <input
                   type="password"
                   required

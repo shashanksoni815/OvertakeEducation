@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { useEffect } from 'react'
 import { Navigate, Outlet } from 'react-router-dom'
 import { useAuthStore } from '@/store/authStore'
 import { ShieldAlert, Loader2 } from 'lucide-react'
@@ -10,7 +10,13 @@ interface RoleRouteProps {
 export const RoleRoute: React.FC<RoleRouteProps> = ({
   allowedRoles = ['editor', 'admin', 'superadmin'],
 }) => {
-  const { user, isAuthenticated, isLoading } = useAuthStore()
+  const { user, isAuthenticated, isLoading, checkAuth } = useAuthStore()
+
+  useEffect(() => {
+    if (isLoading || !isAuthenticated) {
+      void checkAuth()
+    }
+  }, [isLoading, isAuthenticated, checkAuth])
 
   if (isLoading) {
     return (

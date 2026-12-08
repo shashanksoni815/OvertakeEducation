@@ -121,7 +121,7 @@ export function SubjectDetailPage() {
                         Chapter {ch.chapterNumber}
                       </span>
                       {ch.badge && (
-                        <span className="rounded-full bg-accent/15 px-2 py-0.5 text-[10px] font-bold text-accent">
+                        <span className="rounded-full bg-accent/15 px-2 py-0.5 text-[10px] font-bold text-[#9A3412] dark:text-[#FDBA74]">
                           {ch.badge}
                         </span>
                       )}

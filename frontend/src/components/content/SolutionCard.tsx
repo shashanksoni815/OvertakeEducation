@@ -17,6 +17,11 @@ interface SolutionCardProps {
   exerciseId: string
   chapterId: string
   subjectId: string
+  classSlug?: string
+  subjectSlug?: string
+  chapterSlug?: string
+  exerciseSlug?: string
+  exerciseTitle?: string
   index: number
 }
 
@@ -24,7 +29,11 @@ export function SolutionCard({
   solution,
   exerciseId,
   chapterId,
-  subjectId,
+  classSlug,
+  subjectSlug,
+  chapterSlug,
+  exerciseSlug,
+  exerciseTitle,
   index,
 }: SolutionCardProps) {
   const { data: bookmarks } = useBookmarks()
@@ -39,19 +48,24 @@ export function SolutionCard({
 
   const handleBookmarkToggle = () => {
     toggleBookmark.mutate({
+      targetType: 'solution',
       solutionId: solution._id,
       exerciseId,
       chapterId,
-      subjectId,
+      classSlug,
+      subjectSlug,
+      chapterSlug,
+      exerciseSlug,
+      title: `${exerciseTitle || 'Exercise'} • Q${solution.questionNumber}`,
       isBookmarked,
     })
   }
 
   const difficulty = solution.difficulty ?? 'medium'
   const difficultyColors = {
-    easy: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30',
-    medium: 'bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/30',
-    hard: 'bg-rose-500/15 text-rose-700 dark:text-rose-400 border-rose-500/30',
+    easy: 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border-emerald-500/30',
+    medium: 'bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-500/30',
+    hard: 'bg-rose-500/15 text-rose-800 dark:text-rose-300 border-rose-500/30',
   }
 
   return (

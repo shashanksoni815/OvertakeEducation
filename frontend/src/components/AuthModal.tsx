@@ -1,8 +1,9 @@
 import { useState, useEffect, type FormEvent } from 'react'
-import { useLocation } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import * as Dialog from '@radix-ui/react-dialog'
 import { X, CheckCircle2, Bookmark, Flame, Sparkles, Loader2, BookOpen } from 'lucide-react'
 import { BrandLogo } from '@/components/BrandLogo'
+import { fetchApi } from '@/lib/api'
 import { useAuthStore } from '@/store/authStore'
 import { cn } from '@/lib/cn'
 
@@ -28,10 +29,22 @@ export function AuthModal() {
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [ageBand, setAgeBand] = useState<'under_18' | '18_plus'>('under_18')
+  const [preferredClass, setPreferredClass] = useState<number>(10)
+  const [guardianEmail, setGuardianEmail] = useState('')
+  const [guardianConsentRequired, setGuardianConsentRequired] = useState(false)
+  const [pendingNotice, setPendingNotice] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
 
   const tab = internalTab ?? authModalTab
+
+  useEffect(() => {
+    if (!authModalOpen) return
+    fetchApi<{ data: { guardianConsentRequired: boolean } }>('/api/auth/config')
+      .then((res) => setGuardianConsentRequired(Boolean(res.data?.guardianConsentRequired)))
+      .catch(() => {})
+  }, [authModalOpen])
 
   // 10-second automatic prompt for logged-out visitors
   useEffect(() => {
@@ -107,12 +120,31 @@ export function AuthModal() {
           setLoading(false)
           return
         }
-        await register(name, email, password)
+        const regRes = await register({
+          name,
+          email,
+          password,
+          ageBand,
+          preferredClass,
+          ...(guardianConsentRequired && ageBand === 'under_18' && guardianEmail
+            ? { guardianEmail }
+            : {}),
+        })
+        if (regRes.pendingGuardianConsent) {
+          setPendingNotice(
+            regRes.message ||
+              'We sent a parent/guardian consent link. Please ask them to confirm before signing in.',
+          )
+          setLoading(false)
+          return
+        }
       }
       // Reset form
       setName('')
       setEmail('')
       setPassword('')
+      setGuardianEmail('')
+      setPendingNotice(null)
     } catch (err: any) {
       setError(err?.message || 'Something went wrong. Please try again.')
     } finally {
@@ -236,6 +268,15 @@ export function AuthModal() {
                   </button>
                 </div>
 
+                {pendingNotice && (
+                  <div
+                    role="status"
+                    className="mt-4 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs font-semibold text-emerald-700 dark:text-emerald-300"
+                  >
+                    {pendingNotice}
+                  </div>
+                )}
+
                 {error && (
                   <div
                     role="alert"
@@ -286,12 +327,23 @@ export function AuthModal() {
                   </div>
 
                   <div>
-                    <label
-                      htmlFor="auth-password"
-                      className="block text-xs font-semibold text-ink"
-                    >
-                      Password
-                    </label>
+                    <div className="flex items-center justify-between">
+                      <label
+                        htmlFor="auth-password"
+                        className="block text-xs font-semibold text-ink"
+                      >
+                        Password
+                      </label>
+                      {tab === 'login' && (
+                        <Link
+                          to="/forgot-password"
+                          onClick={() => closeAuthModal()}
+                          className="text-[11px] font-bold text-primary hover:underline"
+                        >
+                          Forgot password?
+                        </Link>
+                      )}
+                    </div>
                     <input
                       id="auth-password"
                       type="password"
@@ -303,6 +355,59 @@ export function AuthModal() {
                       className="mt-1.5 w-full rounded-xl border border-line bg-surface px-3.5 py-2 text-sm text-ink placeholder:text-muted/60 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
                     />
                   </div>
+
+                  {tab === 'register' && (
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label htmlFor="auth-age-band" className="block text-xs font-semibold text-ink">
+                          Age Group
+                        </label>
+                        <select
+                          id="auth-age-band"
+                          value={ageBand}
+                          onChange={(e) => setAgeBand(e.target.value as 'under_18' | '18_plus')}
+                          className="mt-1.5 w-full rounded-xl border border-line bg-surface px-3 py-2 text-xs font-semibold text-ink"
+                        >
+                          <option value="under_18">Under 18</option>
+                          <option value="18_plus">18 or older</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label htmlFor="auth-class" className="block text-xs font-semibold text-ink">
+                          Class (optional)
+                        </label>
+                        <select
+                          id="auth-class"
+                          value={preferredClass}
+                          onChange={(e) => setPreferredClass(Number(e.target.value))}
+                          className="mt-1.5 w-full rounded-xl border border-line bg-surface px-3 py-2 text-xs font-semibold text-ink"
+                        >
+                          {[6, 7, 8, 9, 10, 11, 12].map((c) => (
+                            <option key={c} value={c}>
+                              Class {c}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+                  )}
+
+                  {tab === 'register' && guardianConsentRequired && ageBand === 'under_18' && (
+                    <div>
+                      <label htmlFor="auth-guardian-email" className="block text-xs font-semibold text-ink">
+                        Parent or Guardian Email
+                      </label>
+                      <input
+                        id="auth-guardian-email"
+                        type="email"
+                        required
+                        value={guardianEmail}
+                        onChange={(e) => setGuardianEmail(e.target.value)}
+                        placeholder="parent@example.com"
+                        className="mt-1.5 w-full rounded-xl border border-line bg-surface px-3.5 py-2 text-sm text-ink"
+                      />
+                    </div>
+                  )}
 
                   <button
                     type="submit"

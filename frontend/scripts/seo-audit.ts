@@ -273,7 +273,23 @@ async function runAudit(): Promise<void> {
         targetPath = href.split('?')[0].split('#')[0]
       }
       if (!targetPath.startsWith('/')) return
-      if (targetPath.startsWith('/api') || targetPath.startsWith('/admin')) return
+      const nonPublicPrefixes = [
+        '/api',
+        '/admin',
+        '/dashboard',
+        '/account',
+        '/login',
+        '/signup',
+        '/print',
+        '/preview',
+        '/verify-email',
+        '/forgot-password',
+        '/reset-password',
+        '/guardian-consent',
+        '/newsletter-confirm',
+        '/unsubscribe',
+      ]
+      if (nonPublicPrefixes.some((p) => targetPath === p || targetPath.startsWith(`${p}/`))) return
       crawledLinks.add(targetPath)
       if (!visited.has(targetPath)) {
         queue.push(targetPath)

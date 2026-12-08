@@ -41,6 +41,19 @@ interface DashboardData {
     actor?: { name?: string; email?: string }
     timestamp: string
   }>
+  analytics?: {
+    topPages7d: Array<{ path: string; views: number; contentType: string }>
+    topPages30d: Array<{ path: string; views: number; contentType: string }>
+    topSubjects: Array<{ subjectSlug: string; views: number }>
+    topClasses: Array<{ classSlug: string; views: number }>
+    webVitals: Array<{
+      pageType: string
+      metric: string
+      count: number
+      avg: number
+      goodPct: number
+    }>
+  }
 }
 
 export const DashboardPage: React.FC = () => {
@@ -189,6 +202,94 @@ export const DashboardPage: React.FC = () => {
         })}
       </div>
 
+      {/* First-Party Anonymous Analytics & Web Vitals */}
+      {data.analytics && (
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+            <h2 className="font-bold text-slate-900 dark:text-white">
+              Top Pages (Last 7 Days)
+            </h2>
+            <p className="text-[11px] text-slate-600 dark:text-slate-400">
+              Anonymous aggregated view counts (zero cookies/PII)
+            </p>
+            <div className="mt-4 space-y-2">
+              {data.analytics.topPages7d.length === 0 ? (
+                <p className="text-xs text-slate-600 dark:text-slate-400 py-4">No page views logged yet.</p>
+              ) : (
+                data.analytics.topPages7d.map((p) => (
+                  <div key={p.path} className="flex items-center justify-between text-xs gap-2">
+                    <span className="truncate font-medium text-slate-700 dark:text-slate-300">
+                      {p.path}
+                    </span>
+                    <span className="shrink-0 rounded-md bg-indigo-50 px-2 py-0.5 font-bold text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">
+                      {p.views}
+                    </span>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+
+          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+            <h2 className="font-bold text-slate-900 dark:text-white">
+              Top Classes &amp; Subjects (30d)
+            </h2>
+            <div className="mt-4 space-y-3">
+              {data.analytics.topClasses.length === 0 && data.analytics.topSubjects.length === 0 ? (
+                <p className="text-xs text-slate-600 dark:text-slate-400 py-4">No subject trends yet.</p>
+              ) : (
+                <>
+                  {data.analytics.topClasses.map((c) => (
+                    <div key={c.classSlug} className="flex items-center justify-between text-xs">
+                      <span className="font-semibold capitalize text-slate-700 dark:text-slate-300">
+                        {c.classSlug.replace('-', ' ')}
+                      </span>
+                      <span className="font-bold text-emerald-700 dark:text-emerald-400">{c.views} views</span>
+                    </div>
+                  ))}
+                  {data.analytics.topSubjects.map((s) => (
+                    <div key={s.subjectSlug} className="flex items-center justify-between text-xs">
+                      <span className="font-semibold capitalize text-slate-700 dark:text-slate-300">
+                        Subject: {s.subjectSlug.replace(/-/g, ' ')}
+                      </span>
+                      <span className="font-bold text-indigo-600">{s.views} views</span>
+                    </div>
+                  ))}
+                </>
+              )}
+            </div>
+          </div>
+
+          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+            <h2 className="font-bold text-slate-900 dark:text-white">
+              Core Web Vitals (7-Day Avg)
+            </h2>
+            <p className="text-[11px] text-slate-600 dark:text-slate-400">
+              Anonymous LCP, INP, and CLS by page type
+            </p>
+            <div className="mt-4 space-y-2.5">
+              {data.analytics.webVitals.length === 0 ? (
+                <p className="text-xs text-slate-600 dark:text-slate-400 py-4">Collecting anonymous vitals...</p>
+              ) : (
+                data.analytics.webVitals.slice(0, 8).map((v) => (
+                  <div
+                    key={`${v.pageType}-${v.metric}`}
+                    className="flex items-center justify-between rounded-xl border border-slate-100 px-3 py-2 text-xs dark:border-slate-800"
+                  >
+                    <span className="font-semibold capitalize text-slate-700 dark:text-slate-300">
+                      {v.pageType} • {v.metric}
+                    </span>
+                    <span className="font-bold text-slate-900 dark:text-white">
+                      {v.metric === 'CLS' ? v.avg : `${Math.round(v.avg)}ms`} ({v.goodPct}% good)
+                    </span>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Two Column Layout: In-Review Workflow & Recent Activity */}
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
         {/* Waiting For Review */}
@@ -212,7 +313,7 @@ export const DashboardPage: React.FC = () => {
                 <p className="mt-2 text-sm font-medium text-slate-700 dark:text-slate-300">
                   Queue is clear!
                 </p>
-                <p className="text-xs text-slate-400">
+                <p className="text-xs text-slate-600 dark:text-slate-400">
                   No draft items currently awaiting review or publication.
                 </p>
               </div>
@@ -226,7 +327,7 @@ export const DashboardPage: React.FC = () => {
                     <span className="font-semibold text-sm text-slate-900 dark:text-white">
                       {item.title}
                     </span>
-                    <p className="text-xs text-slate-400">
+                    <p className="text-xs text-slate-600 dark:text-slate-400">
                       Submitted on {new Date(item.updatedAt).toLocaleDateString()}
                     </p>
                   </div>
@@ -258,7 +359,7 @@ export const DashboardPage: React.FC = () => {
 
           <div className="mt-4 space-y-3">
             {(!data.recentActivity || data.recentActivity.length === 0) ? (
-              <p className="py-8 text-center text-xs text-slate-400">
+              <p className="py-8 text-center text-xs text-slate-600 dark:text-slate-400">
                 No recent activity recorded.
               </p>
             ) : (
@@ -273,7 +374,7 @@ export const DashboardPage: React.FC = () => {
                       By {act.actor?.name || act.actor?.email || 'System'} • Action: {act.action}
                     </p>
                   </div>
-                  <span className="text-[10px] text-slate-400 shrink-0">
+                  <span className="text-[10px] text-slate-600 dark:text-slate-400 shrink-0">
                     {new Date(act.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                   </span>
                 </div>

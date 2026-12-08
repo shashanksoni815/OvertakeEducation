@@ -3,7 +3,6 @@ import { type RouteObject, type LoaderFunctionArgs } from 'react-router-dom'
 import { type QueryClient } from '@tanstack/react-query'
 import { PublicLayout } from '@/layouts/PublicLayout'
 import { HomePage } from '@/pages/HomePage'
-import { SectionPlaceholderPage } from '@/pages/ComingSoonPage'
 import { NotFoundPage } from '@/pages/NotFoundPage'
 import { ServerErrorPage } from '@/pages/ServerErrorPage'
 import { fetchApi } from '@/lib/api'
@@ -53,6 +52,9 @@ const SubscribersPage = lazy(() =>
 const AuditLogPage = lazy(() =>
   import('@/admin/pages/AuditLogPage').then((m) => ({ default: m.AuditLogPage })),
 )
+const QuestionsPage = lazy(() =>
+  import('@/admin/pages/QuestionsPage').then((m) => ({ default: m.QuestionsPage })),
+)
 
 function AdminLoadingFallback() {
   return (
@@ -101,6 +103,13 @@ export function createRoutes(queryClient: QueryClient): RouteObject[] {
                 queryKey: ['public-site-config'],
                 queryFn: async () => {
                   const res = await fetchApi<{ data: unknown }>('/api/content/site')
+                  return res.data
+                },
+              }),
+              queryClient.prefetchQuery({
+                queryKey: ['exam-dates', 'all', 'all'],
+                queryFn: async () => {
+                  const res = await fetchApi<{ data: unknown[] }>('/api/content/exam-dates')
                   return res.data
                 },
               }),
@@ -256,13 +265,10 @@ export function createRoutes(queryClient: QueryClient): RouteObject[] {
         },
         {
           path: '/about',
-          element: (
-            <SectionPlaceholderPage
-              title="About Overtake Education"
-              description="Our mission is to become India's largest free learning platform starting with CBSE and MP Board NCERT Solutions for Classes 6–12."
-              phaseNote="Free Education Mission"
-            />
-          ),
+          lazy: async () => {
+            const { AboutPage } = await import('@/pages/LegalPages')
+            return { Component: AboutPage }
+          },
         },
         {
           path: '/contact',
@@ -273,33 +279,94 @@ export function createRoutes(queryClient: QueryClient): RouteObject[] {
         },
         {
           path: '/privacy',
-          element: (
-            <SectionPlaceholderPage
-              title="Privacy Policy"
-              description="Overtake Education respects student privacy and avoids unnecessary tracking."
-              phaseNote="Legal"
-            />
-          ),
+          lazy: async () => {
+            const { PrivacyPolicyPage } = await import('@/pages/LegalPages')
+            return { Component: PrivacyPolicyPage }
+          },
         },
         {
           path: '/terms',
-          element: (
-            <SectionPlaceholderPage
-              title="Terms of Use"
-              description="All NCERT solutions on Overtake Education are free for personal student learning."
-              phaseNote="Legal"
-            />
-          ),
+          lazy: async () => {
+            const { TermsPage } = await import('@/pages/LegalPages')
+            return { Component: TermsPage }
+          },
+        },
+        {
+          path: '/cookies',
+          lazy: async () => {
+            const { CookieNoticePage } = await import('@/pages/LegalPages')
+            return { Component: CookieNoticePage }
+          },
+        },
+        {
+          path: '/parents',
+          lazy: async () => {
+            const { ParentsInfoPage } = await import('@/pages/LegalPages')
+            return { Component: ParentsInfoPage }
+          },
         },
         {
           path: '/disclaimer',
-          element: (
-            <SectionPlaceholderPage
-              title="NCERT & Board Disclaimer"
-              description="Overtake Education is an independent free learning platform aligned with NCERT, CBSE, and MPBSE syllabi."
-              phaseNote="Legal"
-            />
-          ),
+          lazy: async () => {
+            const { DisclaimerPage } = await import('@/pages/LegalPages')
+            return { Component: DisclaimerPage }
+          },
+        },
+        {
+          path: '/offline',
+          lazy: async () => {
+            const { OfflinePage } = await import('@/pages/OfflinePage')
+            return { Component: OfflinePage }
+          },
+          loader: async (): Promise<RouteStatusMeta> => ({ httpStatus: 200, noindex: true }),
+        },
+        {
+          path: '/verify-email',
+          lazy: async () => {
+            const { VerifyEmailPage } = await import('@/pages/AccountActionPages')
+            return { Component: VerifyEmailPage }
+          },
+          loader: async (): Promise<RouteStatusMeta> => ({ httpStatus: 200, noindex: true }),
+        },
+        {
+          path: '/forgot-password',
+          lazy: async () => {
+            const { ForgotPasswordPage } = await import('@/pages/AccountActionPages')
+            return { Component: ForgotPasswordPage }
+          },
+          loader: async (): Promise<RouteStatusMeta> => ({ httpStatus: 200, noindex: true }),
+        },
+        {
+          path: '/reset-password',
+          lazy: async () => {
+            const { ResetPasswordPage } = await import('@/pages/AccountActionPages')
+            return { Component: ResetPasswordPage }
+          },
+          loader: async (): Promise<RouteStatusMeta> => ({ httpStatus: 200, noindex: true }),
+        },
+        {
+          path: '/guardian-consent',
+          lazy: async () => {
+            const { GuardianConsentPage } = await import('@/pages/AccountActionPages')
+            return { Component: GuardianConsentPage }
+          },
+          loader: async (): Promise<RouteStatusMeta> => ({ httpStatus: 200, noindex: true }),
+        },
+        {
+          path: '/newsletter-confirm',
+          lazy: async () => {
+            const { NewsletterActionPage } = await import('@/pages/AccountActionPages')
+            return { Component: () => <NewsletterActionPage mode="confirm" /> }
+          },
+          loader: async (): Promise<RouteStatusMeta> => ({ httpStatus: 200, noindex: true }),
+        },
+        {
+          path: '/unsubscribe',
+          lazy: async () => {
+            const { NewsletterActionPage } = await import('@/pages/AccountActionPages')
+            return { Component: () => <NewsletterActionPage mode="unsubscribe" /> }
+          },
+          loader: async (): Promise<RouteStatusMeta> => ({ httpStatus: 200, noindex: true }),
         },
         {
           path: '/login',
@@ -322,6 +389,22 @@ export function createRoutes(queryClient: QueryClient): RouteObject[] {
           lazy: async () => {
             const { AuthShellPage } = await import('@/pages/AuthShellPage')
             return { Component: () => <AuthShellPage mode="account" /> }
+          },
+          loader: async (): Promise<RouteStatusMeta> => ({ httpStatus: 200, noindex: true }),
+        },
+        {
+          path: '/dashboard',
+          lazy: async () => {
+            const { DashboardPage } = await import('@/pages/DashboardPage')
+            return { Component: DashboardPage }
+          },
+          loader: async (): Promise<RouteStatusMeta> => ({ httpStatus: 200, noindex: true }),
+        },
+        {
+          path: '/print/exercise/:classSlug/:subjectSlug/:chapterSlug/:exerciseSlug',
+          lazy: async () => {
+            const { PrintExercisePage } = await import('@/pages/PrintExercisePage')
+            return { Component: PrintExercisePage }
           },
           loader: async (): Promise<RouteStatusMeta> => ({ httpStatus: 200, noindex: true }),
         },
@@ -352,6 +435,7 @@ export function createRoutes(queryClient: QueryClient): RouteObject[] {
             { index: true, element: <DashboardPage /> },
             { path: 'content', element: <ContentManagerPage /> },
             { path: 'editor', element: <SolutionEditorPage /> },
+            { path: 'questions', element: <QuestionsPage /> },
             { path: 'media', element: <MediaLibraryPage /> },
             {
               element: <RoleRoute allowedRoles={['admin', 'superadmin']} />,

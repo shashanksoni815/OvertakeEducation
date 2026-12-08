@@ -85,12 +85,19 @@ export function HeroSection() {
                     className={cn(
                       'inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-bold transition-all',
                       selectedClass === level
-                        ? 'bg-[#FF8A00] text-white shadow-md ring-2 ring-white/80'
+                        ? 'bg-[#FF8A00] text-slate-950 shadow-md ring-2 ring-white/80'
                         : 'border border-white/30 bg-white/10 text-white hover:bg-white/20',
                     )}
                   >
                     Class {level}
-                    {isPriority && <Flame className="h-3 w-3 text-amber-200" />}
+                    {isPriority && (
+                      <Flame
+                        className={cn(
+                          'h-3 w-3',
+                          selectedClass === level ? 'text-slate-950' : 'text-amber-200',
+                        )}
+                      />
+                    )}
                   </button>
                 )
               })}
@@ -110,7 +117,7 @@ export function HeroSection() {
                 Search e.g. &ldquo;Real Numbers&rdquo;, &ldquo;Class 10 Science&rdquo;, &ldquo;Physics Ch 1&rdquo;...
               </span>
             </span>
-            <span className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-[#FF8A00] px-4 py-2.5 text-xs font-bold text-white sm:px-5 sm:text-sm">
+            <span className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-[#FF8A00] px-4 py-2.5 text-xs font-bold text-slate-950 sm:px-5 sm:text-sm">
               Search
               <ArrowRight className="h-4 w-4" />
             </span>
@@ -149,7 +156,7 @@ export function HeroSection() {
             <div className="rounded-3xl border border-white/25 bg-slate-950/35 p-5 shadow-2xl backdrop-blur-md">
               <div className="flex items-center justify-between border-b border-white/15 pb-3">
                 <div>
-                  <span className="inline-block rounded-full bg-[#FF8A00] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">
+                  <span className="inline-block rounded-full bg-[#FF8A00] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-slate-950">
                     {selectedBoard === 'cbse' ? 'CBSE' : 'MP Board'} • Class {selectedClass}
                   </span>
                   <p className="mt-1.5 font-heading text-base font-bold text-white">

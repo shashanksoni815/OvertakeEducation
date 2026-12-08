@@ -87,7 +87,7 @@ export function AllClassesPage() {
                       {level}
                     </span>
                     {isPriority ? (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-accent/15 px-2.5 py-1 text-xs font-bold text-accent">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-accent/15 px-2.5 py-1 text-xs font-bold text-[#9A3412] dark:text-[#FDBA74]">
                         <Flame className="h-3.5 w-3.5" />
                         Board Special
                       </span>

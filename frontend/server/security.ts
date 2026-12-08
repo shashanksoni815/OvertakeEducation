@@ -53,6 +53,8 @@ export function applySecurityMiddleware(
           connectSrc,
           styleSrc: ["'self'", "'unsafe-inline'"],
           scriptSrc,
+          workerSrc: ["'self'"],
+          manifestSrc: ["'self'"],
           objectSrc: ["'none'"],
           baseUri: ["'self'"],
           formAction: ["'self'"],

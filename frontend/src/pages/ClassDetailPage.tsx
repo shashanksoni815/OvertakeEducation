@@ -77,7 +77,7 @@ export function ClassDetailPage() {
                   {boardName} &amp; NCERT
                 </span>
                 {(classInfo.level === 10 || classInfo.level === 12) && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-accent/15 px-2.5 py-1 text-xs font-bold text-accent">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-accent/15 px-2.5 py-1 text-xs font-bold text-[#9A3412] dark:text-[#FDBA74]">
                     <Flame className="h-3.5 w-3.5" />
                     Board Exam Year
                   </span>
@@ -170,7 +170,7 @@ export function ClassDetailPage() {
                       Chapter {ch.chapterNumber}
                     </span>
                     {ch.badge && (
-                      <span className="rounded-full bg-accent/15 px-2 py-0.5 text-[10px] font-bold text-accent">
+                      <span className="rounded-full bg-accent/15 px-2 py-0.5 text-[10px] font-bold text-[#9A3412] dark:text-[#FDBA74]">
                         {ch.badge}
                       </span>
                     )}

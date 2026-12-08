@@ -26,6 +26,7 @@ import {
   Menu,
   X,
   FileEdit,
+  HelpCircle,
 } from 'lucide-react'
 
 interface NavItem {
@@ -40,6 +41,7 @@ const NAV_ITEMS: NavItem[] = [
   { label: 'Dashboard', to: '/admin', icon: LayoutDashboard },
   { label: 'Content Tree', to: '/admin/content', icon: FolderTree },
   { label: 'Solution Editor', to: '/admin/editor', icon: FileEdit },
+  { label: 'Question Bank', to: '/admin/questions', icon: HelpCircle },
   { label: 'Media Library', to: '/admin/media', icon: ImageIcon },
   {
     label: 'Bulk Import',

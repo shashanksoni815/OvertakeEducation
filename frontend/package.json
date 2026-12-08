@@ -12,6 +12,7 @@
     "lint": "oxlint",
     "test": "vitest run",
     "seo:audit": "tsx scripts/seo-audit.ts",
+    "test:e2e": "playwright test",
     "preview": "vite preview"
   },
   "dependencies": {
@@ -45,9 +46,14 @@
     "serialize-javascript": "^7.0.3",
     "tailwind-merge": "^3.7.1",
     "tailwindcss": "^4.3.5",
+    "vite-plugin-pwa": "^2.0.0",
+    "web-vitals": "^6.2.3",
+    "workbox-window": "^7.4.1",
     "zustand": "^5.1.0"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.65.2",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "^16.3.3",
@@ -58,7 +64,7 @@
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@types/serialize-javascript": "^5.0.4",
-    "@types/supertest": "^7.2.3",
+    "@types/supertest": "^7.2.1",
     "@vitejs/plugin-react": "^6.1.2",
     "cheerio": "^1.2.0",
     "jsdom": "^29.1.1",

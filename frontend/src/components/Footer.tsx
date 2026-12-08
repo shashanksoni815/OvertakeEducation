@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { lazy, Suspense, useEffect, useState, type FormEvent } from 'react'
 import {
   BookOpenCheck,
   CheckCircle2,
@@ -12,6 +12,12 @@ import { BrandLogo } from '@/components/BrandLogo'
 import { ORDERED_CLASS_LEVELS } from '@/data/curriculum'
 import { fetchApi } from '@/lib/api'
 
+const PwaInstallButton = lazy(() =>
+  import('@/components/pwa/PwaInstallAndUpdate').then((m) => ({
+    default: m.PwaInstallButton,
+  })),
+)
+
 const FOOTER_SUBJECT_LINKS = [
   { label: 'Class 10 Maths', href: '/ncert-solutions/class-10/maths' },
   { label: 'Class 10 Science', href: '/ncert-solutions/class-10/science' },
@@ -21,8 +27,13 @@ const FOOTER_SUBJECT_LINKS = [
 ] as const
 
 export function Footer() {
+  const [mounted, setMounted] = useState(false)
   const [email, setEmail] = useState('')
   const [status, setStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle')
+
+  useEffect(() => {
+    setMounted(true)
+  }, [])
 
   const handleSubscribe = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -55,7 +66,7 @@ export function Footer() {
               accurate NCERT solutions in English for CBSE and MP Board students from Class 6 to 12.
             </p>
             <div className="mt-5 flex flex-wrap items-center gap-3 text-xs font-medium text-muted">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-3 py-1 font-semibold text-emerald-600 dark:text-emerald-400">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-3 py-1 font-semibold text-emerald-800 dark:text-emerald-300">
                 <HeartHandshake className="h-3.5 w-3.5" />
                 100% Free Forever
               </span>
@@ -117,7 +128,7 @@ export function Footer() {
                   >
                     <span>Class {level}</span>
                     {(level === 10 || level === 12) && (
-                      <span className="rounded bg-accent/15 px-1.5 py-0.5 text-[10px] font-bold text-accent">
+                      <span className="rounded bg-accent/15 px-1.5 py-0.5 text-[10px] font-bold text-[#9A3412] dark:text-[#FDBA74]">
                         Board
                       </span>
                     )}
@@ -183,6 +194,16 @@ export function Footer() {
                 </Link>
               </li>
               <li>
+                <Link to="/cookies" className="text-muted transition-colors hover:text-primary">
+                  Cookie Notice
+                </Link>
+              </li>
+              <li>
+                <Link to="/parents" className="text-muted transition-colors hover:text-primary">
+                  For Parents
+                </Link>
+              </li>
+              <li>
                 <Link to="/terms" className="text-muted transition-colors hover:text-primary">
                   Terms of Use
                 </Link>
@@ -190,6 +211,11 @@ export function Footer() {
               <li>
                 <Link to="/disclaimer" className="text-muted transition-colors hover:text-primary">
                   NCERT Disclaimer
+                </Link>
+              </li>
+              <li>
+                <Link to="/offline" className="text-muted transition-colors hover:text-primary">
+                  Offline Library
                 </Link>
               </li>
             </ul>
@@ -219,13 +245,21 @@ export function Footer() {
               </div>
               {status === 'success' && (
                 <p className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
-                  <CheckCircle2 className="h-3 w-3" /> Subscribed (preview)
+                  <CheckCircle2 className="h-3 w-3" /> Check your inbox to confirm!
                 </p>
               )}
               {status === 'error' && (
                 <p className="text-[11px] font-medium text-rose-500">Enter a valid email.</p>
               )}
             </form>
+
+            {mounted && (
+              <div className="mt-4">
+                <Suspense fallback={null}>
+                  <PwaInstallButton />
+                </Suspense>
+              </div>
+            )}
           </div>
         </div>
 

@@ -1,8 +1,14 @@
 export interface User {
-  _id: string
+  _id?: string
+  id?: string
   name: string
   email: string
   role: 'student' | 'editor' | 'admin' | 'superadmin'
+  preferredBoard?: 'cbse' | 'mp-board'
+  preferredClass?: number
+  isEmailVerified?: boolean
+  ageBand?: 'under_18' | '18_plus' | null
+  accountStatus?: 'active' | 'pending_guardian_consent'
 }
 
 export type ContentBlock =
@@ -159,4 +165,157 @@ export interface SearchResultsResponse {
   subjects: Array<{ type: 'subject'; title: string; slug: string; classSlug: string; color: string; url: string }>
   chapters: Array<{ type: 'chapter'; title: string; slug: string; chapterNumber: number; classSlug: string; subjectSlug: string; url: string }>
   exercises: Array<{ type: 'exercise'; title: string; slug: string; exerciseNumber: string; classSlug: string; subjectSlug: string; chapterSlug: string; url: string }>
+}
+
+export interface StreakSummary {
+  count: number
+  longestStreak: number
+  lastActiveDate?: string
+  activeToday: boolean
+  wasResetNotice: boolean
+  message: string
+  sevenDayStrip: Array<{ dateKey: string; label: string; active: boolean }>
+}
+
+export interface BadgeItem {
+  key: string
+  name: string
+  description: string
+  criteria: string
+  icon: string
+  earned: boolean
+  earnedAt: string | null
+}
+
+export interface RecentViewItem {
+  _id?: string
+  targetType: 'chapter' | 'exercise'
+  classSlug: string
+  subjectSlug: string
+  chapterSlug: string
+  exerciseSlug?: string
+  title: string
+  viewedAt: string
+}
+
+export interface ExamDateItem {
+  _id: string
+  name: string
+  examDate: string
+  classLevel: number
+  board?: 'cbse' | 'mp-board' | null
+  enabled: boolean
+  notes?: string
+}
+
+export interface QuizOptionPublic {
+  id: string
+  markdown: string
+}
+
+export interface QuizQuestionPublic {
+  _id: string
+  questionMarkdown: string
+  options: QuizOptionPublic[]
+  classSlug: string
+  subjectSlug: string
+  chapterSlug?: string | null
+  difficulty: 'easy' | 'medium' | 'hard'
+  isSample?: boolean
+}
+
+export interface DailyQuestionResponse {
+  dateKey: string
+  classSlug: string
+  question: QuizQuestionPublic
+  attempt: {
+    selectedOptionId: string
+    isCorrect: boolean
+    correctOptionId: string
+    explanationMarkdown: string
+  } | null
+}
+
+export interface SubjectProgressItem {
+  subjectId: string
+  subjectName: string
+  subjectSlug: string
+  classSlug: string
+  color: string
+  completedCount: number
+  totalCount: number
+  percentage: number
+}
+
+export interface ChapterProgressItem {
+  chapterId: string
+  chapterTitle: string
+  chapterSlug: string
+  chapterNumber: number
+  subjectSlug: string
+  classSlug: string
+  completedCount: number
+  totalCount: number
+  percentage: number
+}
+
+export interface RecommendedNextItem {
+  type: 'exercise'
+  reason: string
+  classSlug: string
+  subjectSlug: string
+  chapterSlug: string
+  exerciseSlug: string
+  title: string
+  chapterTitle: string
+  subjectName: string
+  url: string
+}
+
+export interface StudentDashboardData {
+  profile: {
+    id: string
+    name: string
+    email: string
+    role: string
+    preferredBoard: 'cbse' | 'mp-board'
+    preferredClass: number
+  }
+  streak: StreakSummary
+  stats: {
+    dailyCorrectCount: number
+    dailyAttemptCount: number
+    quizzesCompleted: number
+    exercisesCompleted: number
+    badgesEarned: number
+    totalBadges: number
+  }
+  progressSummary: {
+    subjects: SubjectProgressItem[]
+    chapters: ChapterProgressItem[]
+    completedExerciseIds: string[]
+  }
+  recommendedNext: RecommendedNextItem | null
+  recentViews: RecentViewItem[]
+  bookmarks: Array<{
+    _id: string
+    targetType: 'chapter' | 'exercise' | 'solution'
+    chapterId: string
+    exerciseId?: string
+    solutionId?: string
+    classSlug: string
+    subjectSlug: string
+    chapterSlug: string
+    exerciseSlug?: string
+    title: string
+    createdAt: string
+  }>
+  badges: BadgeItem[]
+  dailyQuestionStatus: {
+    classSlug: string
+    dateKey: string
+    available: boolean
+    attempted: boolean
+    isCorrect: boolean | null
+  }
 }

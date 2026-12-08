@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import {
   ChevronDown,
   Flame,
+  LayoutDashboard,
   LogOut,
   Menu,
   Moon,
@@ -160,7 +161,7 @@ export function Navbar() {
                         </button>
                       ))}
                     </div>
-                    <span className="inline-flex items-center gap-1 rounded-full bg-accent/15 px-2.5 py-1 text-xs font-semibold text-accent">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-accent/15 px-2.5 py-1 text-xs font-semibold text-[#9A3412] dark:text-[#FDBA74]">
                       <Flame className="h-3.5 w-3.5" />
                       Class 10 &amp; 12 Priority
                     </span>
@@ -194,7 +195,7 @@ export function Navbar() {
                                     'rounded-full px-2 py-0.5 text-[10px] font-bold',
                                     megaClass === level
                                       ? 'bg-white/20 text-white'
-                                      : 'bg-accent/15 text-accent',
+                                      : 'bg-accent/15 text-[#9A3412] dark:text-[#FDBA74]',
                                   )}
                                 >
                                   Board
@@ -355,6 +356,14 @@ export function Navbar() {
                         {user.role}
                       </span>
                     </div>
+                    <Link
+                      to="/dashboard"
+                      onClick={() => setUserDropdownOpen(false)}
+                      className="mt-1 flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs font-bold text-ink transition-colors hover:bg-surface-alt"
+                    >
+                      <LayoutDashboard className="h-3.5 w-3.5 text-primary" />
+                      My Dashboard
+                    </Link>
                     <button
                       type="button"
                       onClick={() => {
@@ -381,7 +390,7 @@ export function Navbar() {
                 <button
                   type="button"
                   onClick={handleSignupClick}
-                  className="rounded-xl bg-[#FF8A00] px-4 py-2 text-sm font-bold text-white shadow-sm shadow-orange-500/25 transition-all hover:-translate-y-0.5 hover:bg-[#e67c00]"
+                  className="rounded-xl bg-[#FF8A00] px-4 py-2 text-sm font-bold text-slate-950 shadow-sm shadow-orange-500/25 transition-all hover:-translate-y-0.5 hover:bg-[#e67c00]"
                 >
                   Sign Up Free
                 </button>
@@ -457,7 +466,7 @@ export function Navbar() {
                     className={cn(
                       'rounded-xl border border-line px-2 py-2 text-center text-xs font-bold',
                       level === 10 || level === 12
-                        ? 'border-accent/40 bg-accent/10 text-accent'
+                        ? 'border-accent/40 bg-accent/10 text-[#9A3412] dark:text-[#FDBA74]'
                         : 'bg-surface-alt text-ink',
                     )}
                   >
@@ -503,6 +512,14 @@ export function Navbar() {
                       <p className="truncate text-[10px] text-muted">{user.email}</p>
                     </div>
                   </div>
+                  <Link
+                    to="/dashboard"
+                    onClick={() => setMobileOpen(false)}
+                    className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary/10 py-2 text-xs font-bold text-primary hover:bg-primary/15"
+                  >
+                    <LayoutDashboard className="h-3.5 w-3.5" />
+                    My Dashboard
+                  </Link>
                   <button
                     type="button"
                     onClick={() => {
@@ -527,7 +544,7 @@ export function Navbar() {
                   <button
                     type="button"
                     onClick={handleSignupClick}
-                    className="rounded-xl bg-[#FF8A00] py-2.5 text-center text-sm font-bold text-white"
+                    className="rounded-xl bg-[#FF8A00] py-2.5 text-center text-sm font-bold text-slate-950"
                   >
                     Sign Up
                   </button>

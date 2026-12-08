@@ -2,6 +2,36 @@ import { create } from 'zustand'
 import { fetchApi } from '@/lib/api'
 import type { User } from '@/types/content'
 
+export interface RegisterPayload {
+  name: string
+  email: string
+  password: string
+  ageBand?: 'under_18' | '18_plus'
+  preferredClass?: number
+  preferredBoard?: 'cbse' | 'mp-board'
+  guardianEmail?: string
+}
+
+export interface RegisterResult {
+  user: User
+  pendingGuardianConsent?: boolean
+  message?: string
+}
+
+export async function clearPwaRuntimeCaches(): Promise<void> {
+  if (typeof window === 'undefined' || !('caches' in window)) return
+  try {
+    const keys = await window.caches.keys()
+    await Promise.all(
+      keys
+        .filter((k) => !k.startsWith('workbox-precache'))
+        .map((k) => window.caches.delete(k)),
+    )
+  } catch {
+    // ignore cache cleanup failures
+  }
+}
+
 interface AuthState {
   user: User | null
   isAuthenticated: boolean
@@ -13,7 +43,11 @@ interface AuthState {
   setUser: (user: User | null) => void
   checkAuth: () => Promise<void>
   login: (email: string, password: string) => Promise<User>
-  register: (name: string, email: string, password: string) => Promise<User>
+  register: (
+    nameOrPayload: string | RegisterPayload,
+    email?: string,
+    password?: string,
+  ) => Promise<RegisterResult>
   logout: () => Promise<void>
 }
 
@@ -50,17 +84,27 @@ export const useAuthStore = create<AuthState>((set) => ({
       method: 'POST',
       body: JSON.stringify({ email, password }),
     })
-    set({ user: res.user, isAuthenticated: true, authModalOpen: false })
+    set({ user: res.user, isAuthenticated: true, isLoading: false, authModalOpen: false })
     return res.user
   },
 
-  register: async (name, email, password) => {
-    const res = await fetchApi<{ user: User }>('/api/auth/register', {
+  register: async (nameOrPayload, emailArg, passwordArg) => {
+    const payload: RegisterPayload =
+      typeof nameOrPayload === 'string'
+        ? { name: nameOrPayload, email: emailArg || '', password: passwordArg || '' }
+        : nameOrPayload
+
+    const res = await fetchApi<RegisterResult>('/api/auth/register', {
       method: 'POST',
-      body: JSON.stringify({ name, email, password }),
+      body: JSON.stringify(payload),
     })
-    set({ user: res.user, isAuthenticated: true, authModalOpen: false })
-    return res.user
+
+    if (res.pendingGuardianConsent) {
+      return res
+    }
+
+    set({ user: res.user, isAuthenticated: true, isLoading: false, authModalOpen: false })
+    return res
   },
 
   logout: async () => {
@@ -69,6 +113,7 @@ export const useAuthStore = create<AuthState>((set) => ({
     } catch {
       // Ignore logout errors
     } finally {
+      await clearPwaRuntimeCaches()
       set({ user: null, isAuthenticated: false })
     }
   },

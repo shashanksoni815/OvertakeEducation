@@ -107,6 +107,9 @@ export function MathBlockRenderer({ latex, className }: { latex: string; classNa
 
   return (
     <div
+      tabIndex={0}
+      role="region"
+      aria-label="Scrollable math expression"
       className={cn(
         'my-3 overflow-x-auto rounded-xl border border-line/60 bg-surface-alt/50 px-4 py-3 text-center text-ink shadow-xs',
         className,
@@ -227,7 +230,12 @@ export function TableBlockRenderer({
   className?: string
 }) {
   return (
-    <div className={cn('my-4 overflow-x-auto rounded-2xl border border-line bg-surface shadow-xs', className)}>
+    <div
+      tabIndex={0}
+      role="region"
+      aria-label="Scrollable data table"
+      className={cn('my-4 overflow-x-auto rounded-2xl border border-line bg-surface shadow-xs', className)}
+    >
       <table className="w-full border-collapse text-left text-xs sm:text-sm text-ink">
         <thead>
           <tr className="border-b border-line bg-surface-alt/80 font-bold text-ink">

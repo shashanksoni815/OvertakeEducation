@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import { useParams, Link } from 'react-router-dom'
 import {
   Printer,
@@ -5,8 +6,10 @@ import {
   ArrowLeft,
   ArrowRight,
   BookOpen,
+  Download,
   ExternalLink,
   List,
+  Loader2,
   Play,
 } from 'lucide-react'
 import { Breadcrumbs, type BreadcrumbItem } from '@/components/Breadcrumbs'
@@ -15,7 +18,10 @@ import { SolutionCard } from '@/components/content/SolutionCard'
 import { SkeletonBox } from '@/components/SkeletonLoader'
 import { NotFoundPage } from '@/pages/NotFoundPage'
 import { useExerciseDetail, isNotFoundPayload } from '@/hooks/useContent'
-import { useProgress, useToggleProgress } from '@/hooks/useUserData'
+import { useProgress, useRecordRecentView, useToggleProgress } from '@/hooks/useUserData'
+import { recordLocalRecentView } from '@/lib/recentViewsLocal'
+import { useAuthStore } from '@/store/authStore'
+import { useFeedbackStore } from '@/store/feedbackStore'
 import { cn } from '@/lib/cn'
 import {
   SEO_TEMPLATES,
@@ -42,6 +48,34 @@ export function ExerciseDetailPage() {
 
   const { data: progressRecords } = useProgress()
   const toggleProgress = useToggleProgress()
+  const recordRecentView = useRecordRecentView()
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated)
+  const openAuthModal = useAuthStore((s) => s.openAuthModal)
+  const pushToast = useFeedbackStore((s) => s.pushToast)
+  const [mounted, setMounted] = useState(false)
+  const [downloadingPdf, setDownloadingPdf] = useState(false)
+
+  useEffect(() => {
+    setMounted(true)
+  }, [])
+
+  useEffect(() => {
+    if (!mounted || !data || isNotFoundPayload(data)) return
+    const item = {
+      targetType: 'exercise' as const,
+      classSlug: data.class.slug,
+      subjectSlug: data.subject.slug,
+      chapterSlug: data.chapter.slug,
+      exerciseSlug: data.exercise.slug,
+      title: `${data.exercise.title} — ${data.chapter.title}`,
+    }
+    if (isAuthenticated) {
+      recordRecentView.mutate(item)
+    } else {
+      recordLocalRecentView(item)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mounted, data && !isNotFoundPayload(data) ? data.exercise._id : null, isAuthenticated])
 
   if (isLoading) {
     return (
@@ -80,7 +114,7 @@ export function ExerciseDetailPage() {
 
   const isCompleted = Boolean(
     progressRecords?.some(
-      (p) => p.exerciseId === exercise._id && p.status === 'completed',
+      (p) => p.exerciseId === exercise._id && p.completed,
     ),
   )
 
@@ -95,6 +129,45 @@ export function ExerciseDetailPage() {
   const handlePrint = () => {
     if (typeof window !== 'undefined') {
       window.print()
+    }
+  }
+
+  const handleDownloadPdf = async () => {
+    if (!isAuthenticated) {
+      openAuthModal('register')
+      return
+    }
+    if (downloadingPdf) return
+    setDownloadingPdf(true)
+    try {
+      const response = await fetch(`/api/me/exercises/${exercise._id}/pdf`, {
+        method: 'GET',
+        credentials: 'include',
+      })
+      const contentType = response.headers.get('content-type') || ''
+      if (response.ok && contentType.includes('application/pdf')) {
+        const blob = await response.blob()
+        const url = URL.createObjectURL(blob)
+        const a = document.createElement('a')
+        a.href = url
+        a.download = `${classInfo.slug}-${subject.slug}-${exercise.slug}.pdf`
+        document.body.appendChild(a)
+        a.click()
+        a.remove()
+        URL.revokeObjectURL(url)
+        return
+      }
+      // Fallback to browser print stylesheet when PDF_ENGINE=print or Chromium unavailable
+      handlePrint()
+    } catch (err) {
+      pushToast({
+        kind: 'info',
+        title: 'Opening browser print view',
+        subtitle: err instanceof Error ? err.message : 'Save as PDF using your browser print dialog.',
+      })
+      handlePrint()
+    } finally {
+      setDownloadingPdf(false)
     }
   }
 
@@ -201,7 +274,7 @@ export function ExerciseDetailPage() {
                       className={cn(
                         'rounded-md px-1.5 py-0.5 text-[10px]',
                         ex.slug === exercise.slug
-                          ? 'bg-white/20 text-white'
+                          ? 'bg-slate-950/35 text-white'
                           : 'bg-surface-alt text-muted',
                       )}
                     >
@@ -251,8 +324,22 @@ export function ExerciseDetailPage() {
 
                 <button
                   type="button"
+                  onClick={handleDownloadPdf}
+                  disabled={downloadingPdf}
+                  className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-primary py-2.5 text-xs font-bold text-white shadow-xs transition-colors hover:bg-primary-dark disabled:opacity-60"
+                >
+                  {downloadingPdf ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Download className="h-4 w-4" />
+                  )}
+                  <span>{isAuthenticated ? 'Download Free PDF' : 'Free PDF (Sign In)'}</span>
+                </button>
+
+                <button
+                  type="button"
                   onClick={handlePrint}
-                  className="flex w-full items-center justify-center gap-2 rounded-xl border border-line bg-surface-alt/70 py-2.5 text-xs font-bold text-ink hover:bg-surface-alt transition-colors"
+                  className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-line bg-surface-alt/70 py-2.5 text-xs font-bold text-ink hover:bg-surface-alt transition-colors"
                 >
                   <Printer className="h-4 w-4 text-muted" />
                   <span>Print Solutions</span>
@@ -338,8 +425,13 @@ export function ExerciseDetailPage() {
                     key={sol._id}
                     solution={sol}
                     exerciseId={exercise._id}
-                    chapterId={chapter.slug}
+                    chapterId={(chapter as { _id?: string })._id || chapter.slug}
                     subjectId={subject.slug}
+                    classSlug={classInfo.slug}
+                    subjectSlug={subject.slug}
+                    chapterSlug={chapter.slug}
+                    exerciseSlug={exercise.slug}
+                    exerciseTitle={exercise.title}
                     index={index}
                   />
                 ))}
