@@ -12,6 +12,7 @@ import { Redirect } from '../models/Redirect';
 import { validateSolutionForPublish } from '../utils/publishValidator';
 import { logAudit } from '../utils/auditLogger';
 import { clearApiCache } from '../services/scheduler';
+import { clearPdfCacheForExercise } from '../services/pdfService';
 
 export async function getAdminTree(_req: AuthRequest, res: Response): Promise<void> {
   const [classes, subjects, chapters, exercises] = await Promise.all([
@@ -289,6 +290,11 @@ export async function saveAdminSolution(req: AuthRequest, res: Response): Promis
     });
 
     await solution.save();
+    await Exercise.updateOne(
+      { _id: data.exerciseId },
+      { $set: { contentUpdatedAt: new Date() } }
+    );
+    await clearPdfCacheForExercise(data.exerciseId);
     clearApiCache();
 
     await logAudit(req, {
@@ -550,6 +556,7 @@ export async function saveAdminExercise(req: AuthRequest, res: Response): Promis
     });
 
     await exercise.save();
+    await clearPdfCacheForExercise(id);
     clearApiCache();
 
     await logAudit(req, {

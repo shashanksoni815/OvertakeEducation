@@ -1,7 +1,8 @@
 import { Request, Response, NextFunction } from 'express';
 import { ZodError } from 'zod';
+import { reportError, type RequestWithId } from '../utils/logger';
 
-export function errorHandler(err: unknown, _req: Request, res: Response, _next: NextFunction): void {
+export function errorHandler(err: unknown, req: Request, res: Response, _next: NextFunction): void {
   if (err instanceof ZodError) {
     res.status(400).json({
       error: 'Validation failed',
@@ -11,6 +12,10 @@ export function errorHandler(err: unknown, _req: Request, res: Response, _next: 
   }
 
   const message = err instanceof Error ? err.message : 'Internal Server Error';
-  console.error('Server error:', err);
-  res.status(500).json({ error: message });
+  void reportError(err, {
+    requestId: (req as RequestWithId).requestId,
+    method: req.method,
+    path: req.path,
+  });
+  res.status(500).json({ error: process.env.NODE_ENV === 'production' ? 'Internal Server Error' : message });
 }

@@ -5,7 +5,10 @@ import { ClassLevel } from '../models/ClassLevel';
 import { Subject } from '../models/Subject';
 import { Chapter } from '../models/Chapter';
 import { Exercise } from '../models/Exercise';
+import { PageViewDaily } from '../models/PageViewDaily';
 import { Solution } from '../models/Solution';
+import { getLastNDaysIstKeys } from '../constants/badges';
+import { verifyPdfPrintToken } from '../services/pdfService';
 
 const publishedFilter = () => ({
   status: 'published' as const,
@@ -338,15 +341,104 @@ export async function getExerciseDetail(req: Request, res: Response): Promise<vo
   });
 }
 
-export async function getPopularChapters(_req: Request, res: Response): Promise<void> {
-  const popular = await Chapter.find({ ...publishedFilter() })
-    .select('title slug chapterNumber classSlug subjectSlug badge order featured summary')
-    .sort({ featured: -1, order: 1, publishedAt: -1 })
-    .limit(6)
+export async function getPrintExerciseDetail(req: Request, res: Response): Promise<void> {
+  const { classSlug, subjectSlug, chapterSlug, exerciseSlug } = ExerciseParam.parse(req.params);
+  const pdfToken =
+    typeof req.query.pdfToken === 'string'
+      ? req.query.pdfToken
+      : typeof req.headers['x-pdf-token'] === 'string'
+        ? req.headers['x-pdf-token']
+        : '';
+
+  const exercise = await Exercise.findOne({
+    classSlug,
+    subjectSlug,
+    chapterSlug,
+    slug: exerciseSlug,
+    ...publishedFilter(),
+  })
+    .select('-__v')
     .lean();
 
+  if (!exercise) {
+    res.status(404).json({ error: 'Exercise not found' });
+    return;
+  }
+
+  if (!pdfToken || !verifyPdfPrintToken(pdfToken, String(exercise._id))) {
+    res.status(403).json({ error: 'Valid signed PDF token is required' });
+    return;
+  }
+
+  const [classItem, subject, chapter, rawSolutions] = await Promise.all([
+    ClassLevel.findOne({ slug: classSlug, ...publishedFilter() }).select('label slug level').lean(),
+    Subject.findOne({ classSlug, slug: subjectSlug, ...publishedFilter() }).select('name slug color').lean(),
+    Chapter.findOne({ classSlug, subjectSlug, slug: chapterSlug, ...publishedFilter() })
+      .select('title slug chapterNumber summary')
+      .lean(),
+    Solution.find({ exerciseId: exercise._id, ...publishedFilter() })
+      .select('-__v -isSample')
+      .sort({ order: 1, questionNumber: 1 })
+      .lean(),
+  ]);
+
+  if (!classItem || !subject || !chapter) {
+    res.status(404).json({ error: 'Exercise parent hierarchy not found' });
+    return;
+  }
+
+  const solutions = rawSolutions.map((sol) => ({
+    ...sol,
+    solutionBlocks: sol.blocks || [],
+    title: sol.questionText || `Question ${sol.questionNumber}`,
+    difficulty: (sol as { difficulty?: string }).difficulty || 'medium',
+  }));
+
+  res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({
+    data: {
+      class: classItem,
+      subject,
+      chapter,
+      exercise,
+      solutions,
+    },
+  });
+}
+
+export async function getPopularChapters(_req: Request, res: Response): Promise<void> {
+  const recentKeys = getLastNDaysIstKeys(7);
+  const [chapters, topChapterViews] = await Promise.all([
+    Chapter.find({ ...publishedFilter() })
+      .select('title slug chapterNumber classSlug subjectSlug badge order featured summary')
+      .sort({ featured: -1, order: 1, publishedAt: -1 })
+      .limit(24)
+      .lean(),
+    PageViewDaily.aggregate([
+      { $match: { contentType: 'chapter', dateKey: { $in: recentKeys } } },
+      { $group: { _id: '$path', views: { $sum: '$count' } } },
+    ]),
+  ]);
+
+  const viewMap = new Map<string, number>();
+  for (const row of topChapterViews) {
+    viewMap.set(String(row._id), Number(row.views || 0));
+  }
+
+  const blended = chapters
+    .map((ch) => {
+      const path = `/ncert-solutions/${ch.classSlug}/${ch.subjectSlug}/${ch.slug}`.toLowerCase();
+      const views = viewMap.get(path) ?? 0;
+      const score = (ch.featured ? 1000 : 0) + views;
+      return { ...ch, _score: score };
+    })
+    .sort((a, b) => b._score - a._score)
+    .slice(0, 6)
+    .map(({ _score, ...rest }) => rest);
+
   res.set('Cache-Control', 'public, max-age=60');
-  res.json({ data: popular });
+  res.json({ data: blended });
 }
 
 export async function searchContent(req: Request, res: Response): Promise<void> {

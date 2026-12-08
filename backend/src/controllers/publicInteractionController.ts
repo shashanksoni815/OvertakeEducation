@@ -8,6 +8,14 @@ import { HomepageConfig } from '../models/HomepageConfig';
 import { Chapter } from '../models/Chapter';
 import { Solution } from '../models/Solution';
 import { User } from '../models/User';
+import {
+  buildNewsletterConfirmTemplate,
+  enqueueEmail,
+  generateRawToken,
+  hashOneTimeToken,
+  signNewsletterUnsubscribeToken,
+  verifyNewsletterUnsubscribeToken,
+} from '../services/emailService';
 
 const ContactSchema = z.object({
   name: z.string().min(2, 'Name must be at least 2 characters'),
@@ -40,25 +48,107 @@ export async function submitContact(req: Request, res: Response): Promise<void> 
 
 const NewsletterSchema = z.object({
   email: z.string().email('Please provide a valid email address'),
+  source: z.string().optional(),
 });
 
 export async function subscribeNewsletter(req: Request, res: Response): Promise<void> {
-  const { email } = NewsletterSchema.parse(req.body);
+  const { email, source } = NewsletterSchema.parse(req.body);
   const normalizedEmail = email.toLowerCase().trim();
 
-  // Find or create subscriber
+  const existing = await Subscriber.findOne({ email: normalizedEmail });
+  if (existing && (existing.status === 'active' || existing.status === 'subscribed')) {
+    res.status(200).json({
+      message: 'This email is already confirmed for Overtake Education updates.',
+    });
+    return;
+  }
+
+  const rawConfirmToken = generateRawToken();
+  const confirmTokenHash = hashOneTimeToken(rawConfirmToken);
+  const confirmExpiresAt = new Date(Date.now() + 48 * 60 * 60 * 1000);
+  const unsubscribeToken = signNewsletterUnsubscribeToken(normalizedEmail);
+
   await Subscriber.findOneAndUpdate(
     { email: normalizedEmail },
     {
       email: normalizedEmail,
       consentAt: new Date(),
-      status: 'subscribed',
-      source: 'footer',
+      status: 'pending',
+      confirmTokenHash,
+      confirmExpiresAt,
+      unsubscribeToken,
+      source: source || 'footer',
     },
-    { upsert: true, new: true, setDefaultsOnInsert: true }
+    { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true }
   );
 
-  res.status(200).json({ message: 'Thank you for subscribing to Overtake Education updates!' });
+  const tpl = buildNewsletterConfirmTemplate(normalizedEmail, rawConfirmToken);
+  await enqueueEmail({ to: normalizedEmail, ...tpl });
+
+  res.status(200).json({
+    pendingConfirmation: true,
+    message: 'Please check your inbox to confirm your email subscription.',
+  });
+}
+
+export async function confirmNewsletter(req: Request, res: Response): Promise<void> {
+  const rawToken =
+    typeof req.query.token === 'string'
+      ? req.query.token
+      : typeof (req.body as { token?: string })?.token === 'string'
+        ? (req.body as { token: string }).token
+        : '';
+
+  if (!rawToken.trim()) {
+    res.status(400).json({ error: 'Confirmation token is required.' });
+    return;
+  }
+
+  const tokenHash = hashOneTimeToken(rawToken.trim());
+  const subscriber = await Subscriber.findOne({
+    confirmTokenHash: tokenHash,
+    confirmExpiresAt: { $gte: new Date() },
+  });
+
+  if (!subscriber) {
+    res.status(400).json({ error: 'This confirmation link is invalid or has expired.' });
+    return;
+  }
+
+  subscriber.status = 'active';
+  subscriber.consentAt = new Date();
+  subscriber.confirmTokenHash = undefined;
+  subscriber.confirmExpiresAt = undefined;
+  await subscriber.save();
+
+  res.json({ message: 'Subscription confirmed! Thank you for joining Overtake Education updates.' });
+}
+
+export async function unsubscribeNewsletter(req: Request, res: Response): Promise<void> {
+  const rawToken =
+    typeof req.query.token === 'string'
+      ? req.query.token
+      : typeof (req.body as { token?: string })?.token === 'string'
+        ? (req.body as { token: string }).token
+        : '';
+
+  if (!rawToken.trim()) {
+    res.status(400).json({ error: 'Unsubscribe token is required.' });
+    return;
+  }
+
+  const verifiedEmail = verifyNewsletterUnsubscribeToken(rawToken.trim());
+  if (!verifiedEmail) {
+    res.status(400).json({ error: 'Invalid unsubscribe link.' });
+    return;
+  }
+
+  await Subscriber.findOneAndUpdate(
+    { email: verifiedEmail },
+    { $set: { status: 'unsubscribed' }, $unset: { confirmTokenHash: 1, confirmExpiresAt: 1 } }
+  );
+
+  res.json({ message: 'You have been unsubscribed cleanly. Zero further emails will be sent.' });
 }
 
 export async function getPublicSiteConfig(_req: Request, res: Response): Promise<void> {

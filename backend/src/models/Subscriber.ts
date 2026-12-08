@@ -4,7 +4,10 @@ export interface ISubscriber extends Document {
   email: string;
   consentAt: Date;
   source: string;
-  status: 'subscribed' | 'unsubscribed';
+  status: 'pending' | 'active' | 'subscribed' | 'unsubscribed';
+  confirmTokenHash?: string;
+  confirmExpiresAt?: Date;
+  unsubscribeToken?: string;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -16,10 +19,13 @@ const subscriberSchema = new Schema<ISubscriber>(
     source: { type: String, default: 'footer' },
     status: {
       type: String,
-      enum: ['subscribed', 'unsubscribed'],
-      default: 'subscribed',
+      enum: ['pending', 'active', 'subscribed', 'unsubscribed'],
+      default: 'pending',
       index: true,
     },
+    confirmTokenHash: { type: String, index: true },
+    confirmExpiresAt: { type: Date },
+    unsubscribeToken: { type: String, index: true },
   },
   { timestamps: true }
 );

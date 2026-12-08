@@ -9,13 +9,18 @@ import { SiteSettings } from '../models/SiteSettings';
 import { Banner } from '../models/Banner';
 import { HomepageConfig } from '../models/HomepageConfig';
 import { ContactMessage } from '../models/ContactMessage';
+import { PageViewDaily } from '../models/PageViewDaily';
 import { Subscriber } from '../models/Subscriber';
+import { WebVitalsDaily } from '../models/WebVitalsDaily';
 import { AuditLog } from '../models/AuditLog';
+import { getLastNDaysIstKeys } from '../constants/badges';
 import { logAudit } from '../utils/auditLogger';
 import { clearApiCache } from '../services/scheduler';
 
 export async function getDashboardStats(_req: AuthRequest, res: Response): Promise<void> {
   const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+  const last7Keys = getLastNDaysIstKeys(7);
+  const last30Keys = getLastNDaysIstKeys(30);
 
   const [
     totalUsers,
@@ -25,6 +30,15 @@ export async function getDashboardStats(_req: AuthRequest, res: Response): Promi
     exerciseCounts,
     waitingForReview,
     recentlyUpdatedSolutions,
+    totalSubscribers,
+    unreadMessages,
+    totalViewsAgg,
+    topPages7d,
+    topPages30d,
+    topSubjects7d,
+    topClasses7d,
+    webVitalsRaw,
+    recentAuditActivity,
   ] = await Promise.all([
     User.countDocuments({ isActive: true }),
     User.aggregate([
@@ -59,19 +73,100 @@ export async function getDashboardStats(_req: AuthRequest, res: Response): Promi
       .sort({ updatedAt: -1 })
       .limit(6)
       .lean(),
+    Subscriber.countDocuments({ status: { $in: ['active', 'subscribed'] } }),
+    ContactMessage.countDocuments({ status: 'new' }),
+    PageViewDaily.aggregate([{ $group: { _id: null, total: { $sum: '$count' } } }]),
+    PageViewDaily.aggregate([
+      { $match: { dateKey: { $in: last7Keys } } },
+      { $group: { _id: '$path', views: { $sum: '$count' }, contentType: { $first: '$contentType' } } },
+      { $sort: { views: -1 } },
+      { $limit: 8 },
+    ]),
+    PageViewDaily.aggregate([
+      { $match: { dateKey: { $in: last30Keys } } },
+      { $group: { _id: '$path', views: { $sum: '$count' }, contentType: { $first: '$contentType' } } },
+      { $sort: { views: -1 } },
+      { $limit: 8 },
+    ]),
+    PageViewDaily.aggregate([
+      { $match: { dateKey: { $in: last30Keys }, subjectSlug: { $exists: true, $ne: null } } },
+      { $group: { _id: '$subjectSlug', views: { $sum: '$count' } } },
+      { $sort: { views: -1 } },
+      { $limit: 6 },
+    ]),
+    PageViewDaily.aggregate([
+      { $match: { dateKey: { $in: last30Keys }, classSlug: { $exists: true, $ne: null } } },
+      { $group: { _id: '$classSlug', views: { $sum: '$count' } } },
+      { $sort: { views: -1 } },
+      { $limit: 7 },
+    ]),
+    WebVitalsDaily.aggregate([
+      { $match: { dateKey: { $in: last7Keys } } },
+      {
+        $group: {
+          _id: { pageType: '$pageType', metric: '$metric' },
+          count: { $sum: '$count' },
+          sum: { $sum: '$sum' },
+          goodCount: { $sum: '$goodCount' },
+        },
+      },
+      { $sort: { '_id.pageType': 1, '_id.metric': 1 } },
+    ]),
+    AuditLog.find().sort({ timestamp: -1 }).limit(8).lean(),
   ]);
+
+  const sumCountMap = (arr: Array<{ _id: string; count: number }>) =>
+    arr.reduce((acc, curr) => ({ ...acc, [curr._id]: curr.count }), {} as Record<string, number>);
+
+  const solMap = sumCountMap(solutionCounts);
+  const chapMap = sumCountMap(chapterCounts);
+  const exMap = sumCountMap(exerciseCounts);
+
+  const webVitals = webVitalsRaw.map((row) => ({
+    pageType: row._id.pageType as string,
+    metric: row._id.metric as string,
+    count: row.count as number,
+    avg: row.count > 0 ? Number(((row.sum as number) / (row.count as number)).toFixed(2)) : 0,
+    goodPct: row.count > 0 ? Math.round(((row.goodCount as number) / (row.count as number)) * 100) : 0,
+  }));
 
   res.json({
     data: {
       totalUsers,
+      totalSolutions: solMap.published || 0,
+      totalChapters: chapMap.published || 0,
+      totalExercises: exMap.published || 0,
+      totalViews: Number(totalViewsAgg[0]?.total || 0),
+      totalSubscribers,
+      unreadMessages,
       recentSignups,
       contentCounts: {
-        solutions: solutionCounts.reduce((acc, curr) => ({ ...acc, [curr._id]: curr.count }), {}),
-        chapters: chapterCounts.reduce((acc, curr) => ({ ...acc, [curr._id]: curr.count }), {}),
-        exercises: exerciseCounts.reduce((acc, curr) => ({ ...acc, [curr._id]: curr.count }), {}),
+        solutions: solMap,
+        chapters: chapMap,
+        exercises: exMap,
       },
       waitingForReview,
       recentlyUpdatedSolutions,
+      inReviewItems: waitingForReview.map((w) => ({
+        _id: String(w._id),
+        type: 'Solution',
+        title: `Question ${w.questionNumber}`,
+        updatedAt: w.updatedAt,
+      })),
+      recentActivity: recentAuditActivity.map((a) => ({
+        _id: String(a._id),
+        action: a.action,
+        targetType: a.targetType,
+        summary: a.summary,
+        timestamp: a.timestamp,
+      })),
+      analytics: {
+        topPages7d: topPages7d.map((p) => ({ path: p._id, views: p.views, contentType: p.contentType })),
+        topPages30d: topPages30d.map((p) => ({ path: p._id, views: p.views, contentType: p.contentType })),
+        topSubjects: topSubjects7d.map((s) => ({ subjectSlug: s._id, views: s.views })),
+        topClasses: topClasses7d.map((c) => ({ classSlug: c._id, views: c.views })),
+        webVitals,
+      },
     },
   });
 }

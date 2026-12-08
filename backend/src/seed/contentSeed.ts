@@ -40,6 +40,7 @@ export async function runContentSeed() {
       email: 'admin@overtake.edu',
       password: 'AdminPassword123!',
       role: 'admin',
+      isEmailVerified: true,
     });
     console.log('👤 Created demo admin user: admin@overtake.edu');
   }
@@ -51,6 +52,7 @@ export async function runContentSeed() {
       email: 'student@overtake.edu',
       password: 'StudentPassword123!',
       role: 'student',
+      isEmailVerified: true,
     });
     console.log('👤 Created demo student user: student@overtake.edu');
   }

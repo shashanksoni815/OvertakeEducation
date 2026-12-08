@@ -315,11 +315,11 @@ describe('Admin Panel API & Security Tests', () => {
       const email = `sub-${Date.now()}@example.com`;
       const res1 = await request(app).post('/api/newsletter').send({ email, source: 'footer' });
       expect(res1.status).toBe(200);
-      expect(res1.body.message).toContain('subscribing');
+      expect(res1.body.message).toContain('confirm');
 
       const res2 = await request(app).post('/api/newsletter').send({ email, source: 'footer' });
       expect(res2.status).toBe(200);
-      expect(res2.body.message).toContain('subscribing');
+      expect(res2.body.message).toContain('confirm');
     });
   });
 });

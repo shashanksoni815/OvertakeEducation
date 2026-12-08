@@ -118,6 +118,8 @@ export async function generatePagesSitemapXml(): Promise<string> {
     '/contact',
     '/privacy',
     '/terms',
+    '/cookies',
+    '/parents',
     '/disclaimer',
     '/sitemap',
   ];

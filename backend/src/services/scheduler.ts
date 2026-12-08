@@ -5,6 +5,9 @@ import { Subject } from '../models/Subject';
 import { Chapter } from '../models/Chapter';
 import { Exercise } from '../models/Exercise';
 import { Solution } from '../models/Solution';
+import { Subscriber } from '../models/Subscriber';
+import { User } from '../models/User';
+import { deleteUserCascade } from './accountService';
 import { invalidateSitemapCache } from '../controllers/seoController';
 
 let cacheVersion = 1;
@@ -85,6 +88,32 @@ export async function checkScheduledPublishing(): Promise<number> {
   return totalPublished;
 }
 
+export async function cleanupUnverifiedAccounts(
+  cutoffDate: Date = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000)
+): Promise<number> {
+  const staleUsers = await User.find({
+    role: 'student',
+    isEmailVerified: false,
+    createdAt: { $lt: cutoffDate },
+  })
+    .select('_id')
+    .limit(100)
+    .lean();
+
+  let removed = 0;
+  for (const u of staleUsers) {
+    await deleteUserCascade(String(u._id));
+    removed += 1;
+  }
+
+  await Subscriber.deleteMany({
+    status: 'pending',
+    createdAt: { $lt: cutoffDate },
+  });
+
+  return removed;
+}
+
 let schedulerJob: ScheduledTask | null = null;
 
 export function startScheduler(): void {
@@ -93,8 +122,9 @@ export function startScheduler(): void {
   schedulerJob = cron.schedule('* * * * *', async () => {
     try {
       await checkScheduledPublishing();
+      await cleanupUnverifiedAccounts();
     } catch (err) {
-      console.error('Error executing scheduled publishing task:', err);
+      console.error('Error executing scheduled tasks:', err);
     }
   });
 

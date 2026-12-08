@@ -54,7 +54,19 @@ import {
   listAuditLogs,
   handleClearCache,
 } from '../controllers/adminSiteController';
+import { handleClearCache as clearCacheAlias } from '../controllers/adminSiteController';
 import { regenerateSitemaps } from '../controllers/seoController';
+import {
+  listAdminQuizQuestions,
+  saveAdminQuizQuestion,
+  changeAdminQuizStatus,
+  deleteAdminQuizQuestion,
+} from '../controllers/quizController';
+import {
+  listAdminExamDates,
+  saveAdminExamDate,
+  deleteAdminExamDate,
+} from '../controllers/examDateController';
 
 const router = Router();
 
@@ -155,7 +167,20 @@ router.get('/audit', requireRole(['admin', 'superadmin']), listAuditLogs);
 
 // Cache & Sitemap
 router.post('/cache/clear', requireRole(['admin', 'superadmin']), handleClearCache);
-router.post('/clear-cache', requireRole(['admin', 'superadmin']), handleClearCache);
+router.post('/clear-cache', requireRole(['admin', 'superadmin']), clearCacheAlias);
 router.post('/sitemap/regenerate', requireRole(['admin', 'superadmin']), regenerateSitemaps);
+
+// Quiz Question Bank (Phase 6)
+router.get('/quiz-questions', requireRole(['editor', 'admin', 'superadmin']), listAdminQuizQuestions);
+router.post('/quiz-questions', requireRole(['editor', 'admin', 'superadmin']), saveAdminQuizQuestion);
+router.put('/quiz-questions/:id', requireRole(['editor', 'admin', 'superadmin']), saveAdminQuizQuestion);
+router.put('/quiz-questions/:id/status', requireRole(['editor', 'admin', 'superadmin']), changeAdminQuizStatus);
+router.delete('/quiz-questions/:id', requireRole(['admin', 'superadmin']), deleteAdminQuizQuestion);
+
+// Exam Dates Countdown (Phase 6)
+router.get('/exam-dates', requireRole(['admin', 'superadmin']), listAdminExamDates);
+router.post('/exam-dates', requireRole(['admin', 'superadmin']), saveAdminExamDate);
+router.put('/exam-dates/:id', requireRole(['admin', 'superadmin']), saveAdminExamDate);
+router.delete('/exam-dates/:id', requireRole(['admin', 'superadmin']), deleteAdminExamDate);
 
 export default router;
