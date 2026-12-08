@@ -92,12 +92,18 @@ export function adminCsrfProtection(req: AuthRequest, res: Response, next: NextF
     return;
   }
 
-  const clientUrl = process.env.CLIENT_URL || 'http://localhost:3000';
-  let allowedHost: string;
-  try {
-    allowedHost = new URL(clientUrl).host;
-  } catch {
-    allowedHost = 'localhost:3000';
+  const allowedHosts = new Set<string>(['localhost:3000', '127.0.0.1:3000']);
+  for (const candidate of [
+    process.env.CLIENT_URL,
+    process.env.SITE_URL,
+    process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : undefined,
+  ]) {
+    if (!candidate) continue;
+    try {
+      allowedHosts.add(new URL(candidate).host);
+    } catch {
+      // ignore malformed env URL
+    }
   }
 
   const origin = req.headers.origin;
@@ -106,7 +112,7 @@ export function adminCsrfProtection(req: AuthRequest, res: Response, next: NextF
   if (origin) {
     try {
       const originHost = new URL(origin).host;
-      if (originHost !== allowedHost && !originHost.includes('localhost') && !originHost.includes('127.0.0.1')) {
+      if (!allowedHosts.has(originHost) && !originHost.includes('localhost') && !originHost.includes('127.0.0.1')) {
         res.status(403).json({ error: 'CSRF validation failed: Invalid request origin' });
         return;
       }
@@ -117,7 +123,7 @@ export function adminCsrfProtection(req: AuthRequest, res: Response, next: NextF
   } else if (referer) {
     try {
       const refererHost = new URL(referer).host;
-      if (refererHost !== allowedHost && !refererHost.includes('localhost') && !refererHost.includes('127.0.0.1')) {
+      if (!allowedHosts.has(refererHost) && !refererHost.includes('localhost') && !refererHost.includes('127.0.0.1')) {
         res.status(403).json({ error: 'CSRF validation failed: Invalid request referer' });
         return;
       }

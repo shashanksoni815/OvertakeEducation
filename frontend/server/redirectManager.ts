@@ -80,7 +80,8 @@ export class RedirectManager {
     const controller = new AbortController()
     const timer = setTimeout(() => controller.abort(), 3000)
     try {
-      const res = await fetch(`${this.apiBaseUrl}/api/seo/redirects`, {
+      const redirectsUrl = new URL('/api/seo/redirects', this.apiBaseUrl).toString()
+      const res = await fetch(redirectsUrl, {
         signal: controller.signal,
       })
       if (res.ok) {

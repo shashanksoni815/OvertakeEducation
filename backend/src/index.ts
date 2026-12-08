@@ -39,8 +39,16 @@ function parseTrustProxy(val?: string): boolean | number | string {
 
 app.set('trust proxy', parseTrustProxy(process.env.TRUST_PROXY));
 
-// Connect to MongoDB
-connectDB();
+// Ensure MongoDB connection on serverless cold starts
+if (process.env.NODE_ENV !== 'test') {
+  void connectDB();
+  app.use(async (_req, _res, next) => {
+    if (mongoose.connection.readyState !== 1) {
+      await connectDB();
+    }
+    next();
+  });
+}
 
 // Security and utility middlewares
 app.use(
@@ -48,9 +56,25 @@ app.use(
     crossOriginResourcePolicy: { policy: 'cross-origin' },
   })
 );
+const allowedOrigins = new Set(
+  [
+    process.env.CLIENT_URL,
+    process.env.SITE_URL,
+    process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : undefined,
+    'http://localhost:3000',
+  ]
+    .filter((v): v is string => Boolean(v))
+    .map((u) => u.replace(/\/+$/, ''))
+);
 app.use(
   cors({
-    origin: process.env.CLIENT_URL || 'http://localhost:3000',
+    origin: (origin, callback) => {
+      if (!origin || allowedOrigins.has(origin.replace(/\/+$/, ''))) {
+        callback(null, true);
+        return;
+      }
+      callback(new Error('Not allowed by CORS'));
+    },
     credentials: true,
   })
 );
@@ -101,8 +125,8 @@ app.get('/', (_req: Request, res: Response) => {
 // Central error handler
 app.use(errorHandler);
 
-// Start Server, Scheduler & Graceful Shutdown
-if (process.env.NODE_ENV !== 'test') {
+// Start Server, Scheduler & Graceful Shutdown (skipped under Vercel serverless runtime)
+if (process.env.NODE_ENV !== 'test' && !process.env.VERCEL) {
   startScheduler();
   const server = app.listen(PORT, () => {
     logger.info({ port: PORT }, 'Overtake Education API server listening');

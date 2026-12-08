@@ -17,16 +17,26 @@ export function getCacheVersion(): number {
 }
 
 export async function notifySsrRevalidate(): Promise<void> {
-  if (process.env.NODE_ENV === 'test' && !process.env.SSR_REVALIDATE_URL) {
+  if (
+    process.env.NODE_ENV === 'test' &&
+    !process.env.SSR_REVALIDATE_URL &&
+    !process.env.FRONTEND_URL
+  ) {
     return;
   }
-  const ssrBase = (process.env.SSR_REVALIDATE_URL || process.env.CLIENT_URL || 'http://localhost:3000').replace(/\/+$/, '');
+  const ssrBase = (
+    process.env.FRONTEND_URL ||
+    process.env.SSR_REVALIDATE_URL ||
+    process.env.CLIENT_URL ||
+    (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : 'http://localhost:3000')
+  ).replace(/\/+$/, '');
   const secret = process.env.REVALIDATE_SECRET || 'overtake_revalidate_secret_dev';
 
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 1500);
   try {
-    await fetch(`${ssrBase}/__revalidate`, {
+    const revalidateUrl = new URL('/__revalidate', ssrBase).toString();
+    await fetch(revalidateUrl, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

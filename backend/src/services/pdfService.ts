@@ -128,8 +128,15 @@ async function renderWithChromium(input: PdfGenerationInput): Promise<Buffer> {
   try {
     const page = await browser.newPage();
     const token = signPdfPrintToken(input.exerciseId);
-    const baseUrl = (process.env.SITE_URL || 'http://localhost:3000').replace(/\/+$/, '');
-    const targetUrl = `${baseUrl}/print/exercise/${input.classSlug}/${input.subjectSlug}/${input.chapterSlug}/${input.exerciseSlug}?pdfToken=${encodeURIComponent(token)}`;
+    const baseUrl = (
+      process.env.FRONTEND_URL ||
+      process.env.SITE_URL ||
+      (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : 'http://localhost:3000')
+    ).replace(/\/+$/, '');
+    const targetUrl = new URL(
+      `/print/exercise/${input.classSlug}/${input.subjectSlug}/${input.chapterSlug}/${input.exerciseSlug}?pdfToken=${encodeURIComponent(token)}`,
+      baseUrl
+    ).toString();
 
     await page.goto(targetUrl, { waitUntil: 'networkidle', timeout: RENDER_TIMEOUT_MS });
     await page.waitForSelector('[data-pdf-ready="true"]', { timeout: RENDER_TIMEOUT_MS });

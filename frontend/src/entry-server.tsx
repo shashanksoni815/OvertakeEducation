@@ -82,8 +82,11 @@ export async function renderPage(url: string): Promise<RenderResult> {
   const { query, dataRoutes } = createStaticHandler(routes)
 
   // Build standard Fetch Request for StaticHandler (anonymous, no user headers/cookies!)
-  const siteUrl = (process.env.SITE_URL || 'http://localhost:3000').replace(/\/+$/, '')
-  const normalizedUrl = url.startsWith('http') ? url : `${siteUrl}${url.startsWith('/') ? url : `/${url}`}`
+  const siteUrl = (
+    process.env.SITE_URL ||
+    (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : 'http://localhost:3000')
+  ).replace(/\/+$/, '')
+  const normalizedUrl = url.startsWith('http') ? url : new URL(url.startsWith('/') ? url : `/${url}`, siteUrl).toString()
   const fetchRequest = new Request(normalizedUrl, { method: 'GET' })
 
   const context = await query(fetchRequest)

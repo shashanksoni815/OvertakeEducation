@@ -20,7 +20,10 @@ export function invalidateSitemapCache(): void {
 }
 
 function getSiteUrl(): string {
-  const raw = process.env.SITE_URL || process.env.CLIENT_URL || 'http://localhost:3000';
+  const raw =
+    process.env.SITE_URL ||
+    process.env.CLIENT_URL ||
+    (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : 'http://localhost:3000');
   return raw.replace(/\/+$/, '');
 }
 

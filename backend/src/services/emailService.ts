@@ -164,10 +164,11 @@ export function verifyNewsletterUnsubscribeToken(token: string): string | null {
 }
 
 function getBaseSiteUrl(): string {
-  return (process.env.SITE_URL || process.env.CLIENT_URL || 'http://localhost:3000').replace(
-    /\/+$/,
-    ''
-  );
+  return (
+    process.env.SITE_URL ||
+    process.env.CLIENT_URL ||
+    (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : 'http://localhost:3000')
+  ).replace(/\/+$/, '');
 }
 
 function wrapHtmlLayout(title: string, bodyHtml: string, footerHtml = ''): string {

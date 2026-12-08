@@ -120,9 +120,18 @@ export async function createSsrServer(options: CreateSsrServerOptions = {}): Pro
 }> {
   const rootDir = options.rootDir || ROOT_DIR
   const isProd =
-    options.isProd ?? (process.env.NODE_ENV === 'production' || process.argv.includes('--prod'))
-  const siteUrl = (process.env.SITE_URL || 'http://localhost:3000').replace(/\/+$/, '')
-  const apiUrl = (process.env.API_URL || 'http://127.0.0.1:5000').replace(/\/+$/, '')
+    options.isProd ??
+    (process.env.NODE_ENV === 'production' ||
+      Boolean(process.env.VERCEL) ||
+      process.argv.includes('--prod'))
+  const siteUrl = (
+    process.env.SITE_URL ||
+    (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : 'http://localhost:3000')
+  ).replace(/\/+$/, '')
+  const apiUrl = (process.env.BACKEND_URL || process.env.API_URL || 'http://127.0.0.1:5000').replace(
+    /\/+$/,
+    '',
+  )
   const canonicalHost = process.env.CANONICAL_HOST?.trim().toLowerCase() || ''
   const cspMode =
     (process.env.CSP_MODE as 'report' | 'enforce') || (isProd ? 'enforce' : 'report')
@@ -202,7 +211,8 @@ export async function createSsrServer(options: CreateSsrServerOptions = {}): Pro
     const controller = new AbortController()
     const timer = setTimeout(() => controller.abort(), 5000)
     try {
-      const upstream = await fetch(`${apiUrl}${backendPath}`, { signal: controller.signal })
+      const upstreamUrl = new URL(backendPath, apiUrl).toString()
+      const upstream = await fetch(upstreamUrl, { signal: controller.signal })
       const body = await upstream.text()
       res.status(upstream.status)
       res.setHeader(
@@ -508,11 +518,12 @@ export async function createSsrServer(options: CreateSsrServerOptions = {}): Pro
   return { app, vite, redirectManager, pageCache }
 }
 
-// Start HTTP listener when executed directly as server entry
+// Start HTTP listener when executed directly as standalone server (not inside Vercel serverless)
 const isMainModule =
+  !process.env.VERCEL &&
   process.argv[1] &&
   path.resolve(process.argv[1]).toLowerCase() ===
-  path.resolve(fileURLToPath(import.meta.url)).toLowerCase()
+    path.resolve(fileURLToPath(import.meta.url)).toLowerCase()
 
 if (isMainModule) {
   const port = Number(process.env.PORT) || 3000
@@ -527,3 +538,19 @@ if (isMainModule) {
       process.exit(1)
     })
 }
+
+// Default Express export for Vercel Services (`framework: "express"`)
+const vercelApp = express()
+let cachedAppPromise: Promise<Express> | null = null
+
+vercelApp.use((req: Request, res: Response, next: NextFunction) => {
+  if (!cachedAppPromise) {
+    cachedAppPromise = createSsrServer().then(({ app }) => app)
+  }
+  cachedAppPromise.then((innerApp) => innerApp(req, res, next)).catch((err) => {
+    cachedAppPromise = null
+    next(err)
+  })
+})
+
+export default vercelApp
