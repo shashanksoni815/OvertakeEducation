@@ -1,0 +1,75 @@
+name: CI - Overtake Education
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+
+    services:
+      mongodb:
+        image: mongo:7
+        ports:
+          - 27017:27017
+        options: >-
+          --health-cmd "mongosh --eval 'db.adminCommand(\"ping\")'"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      MONGODB_URI: mongodb://127.0.0.1:27017/overtake_education_ci
+      JWT_ACCESS_SECRET: ci_access_secret_placeholder_123456
+      JWT_REFRESH_SECRET: ci_refresh_secret_placeholder_123456
+      CLIENT_URL: http://localhost:3000
+      SITE_URL: http://localhost:3000
+      API_URL: http://127.0.0.1:5000
+      REVALIDATE_SECRET: ci_revalidate_secret_123456
+      ALLOW_INDEXING: "true"
+      CSP_MODE: enforce
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install dependencies
+        run: |
+          npm --prefix backend ci
+          npm --prefix frontend ci
+
+      - name: Lint & Type-Check
+        run: |
+          npm --prefix frontend run lint
+          npm --prefix backend run build
+          npm --prefix frontend run build
+
+      - name: Seed CI database & run unit/integration tests
+        run: |
+          npm --prefix backend run seed:content
+          npm --prefix backend run seed:quiz
+          npm --prefix backend test
+          npm --prefix frontend test
+
+      - name: Install Playwright Chromium for E2E
+        run: npx --prefix frontend playwright install --with-deps chromium
+
+      - name: Run SEO Audit & Playwright E2E against built production SSR
+        run: |
+          npm --prefix backend run start &
+          BACKEND_PID=$!
+          npm --prefix frontend run start &
+          FRONTEND_PID=$!
+          trap "kill $BACKEND_PID $FRONTEND_PID || true" EXIT
+          for i in $(seq 1 30); do
+            curl -sf http://127.0.0.1:5000/api/ready && curl -sf http://127.0.0.1:3000/ >/dev/null && break
+            sleep 1
+          done
+          npm --prefix frontend run seo:audit
+          npx --prefix frontend playwright test

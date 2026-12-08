@@ -1,0 +1,59 @@
+services:
+  mongo:
+    image: mongo:7
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    ports:
+      - "5000:5000"
+    depends_on:
+      mongo:
+        condition: service_healthy
+    environment:
+      PORT: "5000"
+      NODE_ENV: production
+      MONGODB_URI: mongodb://mongo:27017/overtake_education
+      JWT_ACCESS_SECRET: change_me_access_secret_32chars_min
+      JWT_REFRESH_SECRET: change_me_refresh_secret_32chars_min
+      CLIENT_URL: http://localhost:3000
+      SITE_URL: http://localhost:3000
+      SSR_REVALIDATE_URL: http://frontend:3000
+      REVALIDATE_SECRET: change_me_revalidate_secret
+      PDF_ENGINE: chromium
+      CHROMIUM_PATH: /usr/bin/chromium
+      GUARDIAN_CONSENT_REQUIRED: "false"
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    depends_on:
+      - backend
+    environment:
+      PORT: "3000"
+      NODE_ENV: production
+      SITE_URL: http://localhost:3000
+      API_URL: http://backend:5000
+      REVALIDATE_SECRET: change_me_revalidate_secret
+      ALLOW_INDEXING: "true"
+      CSP_MODE: enforce
+      TRUST_PROXY: "false"
+
+volumes:
+  mongo_data:

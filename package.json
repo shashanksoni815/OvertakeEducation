@@ -1,0 +1,10 @@
+{
+  "name": "overtake-education",
+  "private": true,
+  "version": "1.0.0",
+  "scripts": {
+    "check": "npm --prefix backend run build && npm --prefix frontend run lint && npm --prefix frontend run build && npm --prefix backend test && npm --prefix frontend test",
+    "test:e2e": "npm --prefix frontend run test:e2e",
+    "load-test": "npx --prefix backend tsx scripts/load-test.ts"
+  }
+}
