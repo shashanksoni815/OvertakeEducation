@@ -7,7 +7,15 @@ export interface IClassLevel extends Document {
   isBoardPriority: boolean;
   streamNote: string;
   order: number;
-  status: 'draft' | 'scheduled' | 'published';
+  version: number;
+  noindex: boolean;
+  canonicalOverride?: string;
+  seoTitle?: string;
+  seoDescription?: string;
+  ogImage?: string;
+  featured: boolean;
+  deletedAt: Date | null;
+  status: 'draft' | 'in_review' | 'scheduled' | 'published' | 'archived';
   publishedAt: Date;
   createdAt: Date;
   updatedAt: Date;
@@ -21,7 +29,20 @@ const classLevelSchema = new Schema<IClassLevel>(
     isBoardPriority: { type: Boolean, default: false },
     streamNote: { type: String, default: '' },
     order: { type: Number, default: 0 },
-    status: { type: String, enum: ['draft', 'scheduled', 'published'], default: 'published', index: true },
+    version: { type: Number, default: 1 },
+    noindex: { type: Boolean, default: false },
+    canonicalOverride: { type: String },
+    seoTitle: { type: String },
+    seoDescription: { type: String },
+    ogImage: { type: String },
+    featured: { type: Boolean, default: false },
+    deletedAt: { type: Date, default: null, index: true },
+    status: {
+      type: String,
+      enum: ['draft', 'in_review', 'scheduled', 'published', 'archived'],
+      default: 'published',
+      index: true,
+    },
     publishedAt: { type: Date, default: Date.now, index: true },
   },
   { timestamps: true }

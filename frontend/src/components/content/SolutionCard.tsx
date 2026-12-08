@@ -47,6 +47,7 @@ export function SolutionCard({
     })
   }
 
+  const difficulty = solution.difficulty ?? 'medium'
   const difficultyColors = {
     easy: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30',
     medium: 'bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/30',
@@ -67,10 +68,10 @@ export function SolutionCard({
           <span
             className={cn(
               'rounded-lg border px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider',
-              difficultyColors[solution.difficulty] || difficultyColors.medium,
+              difficultyColors[difficulty] || difficultyColors.medium,
             )}
           >
-            {solution.difficulty}
+            {difficulty}
           </span>
           {Boolean(solution.marks) && (
             <span className="rounded-lg bg-surface-alt px-2.5 py-0.5 text-[11px] font-semibold text-muted">
@@ -129,7 +130,7 @@ export function SolutionCard({
       {/* Solution Blocks */}
       <div className="mt-3 space-y-4">
         {(solution.solutionBlocks || solution.blocks || []).map((block, bIdx) => (
-          <BlockRenderer key={bIdx} block={block} />
+          <BlockRenderer key={bIdx} block={block} priority={index === 0 && bIdx <= 1} />
         ))}
       </div>
 

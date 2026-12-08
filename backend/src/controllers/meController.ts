@@ -54,6 +54,12 @@ export async function addBookmark(req: AuthRequest, res: Response): Promise<void
   res.status(201).json({ data: bookmark });
 }
 
+const RemoveBookmarkSchema = z.object({
+  targetType: z.enum(['chapter', 'exercise']),
+  chapterId: z.string().min(1),
+  exerciseId: z.string().optional(),
+});
+
 export async function removeBookmark(req: AuthRequest, res: Response): Promise<void> {
   const userId = req.user?.userId;
   if (!userId) {
@@ -61,16 +67,7 @@ export async function removeBookmark(req: AuthRequest, res: Response): Promise<v
     return;
   }
 
-  const { targetType, chapterId, exerciseId } = req.body as {
-    targetType?: string;
-    chapterId?: string;
-    exerciseId?: string;
-  };
-
-  if (!targetType || !chapterId) {
-    res.status(400).json({ error: 'targetType and chapterId are required' });
-    return;
-  }
+  const { targetType, chapterId, exerciseId } = RemoveBookmarkSchema.parse(req.body);
 
   await Bookmark.deleteOne({
     userId,

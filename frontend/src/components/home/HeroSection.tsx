@@ -1,4 +1,3 @@
-import { motion } from 'framer-motion'
 import { ArrowRight, CheckCircle2, Flame, Search, Sparkles } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { BOARDS, ORDERED_CLASS_LEVELS } from '@/data/curriculum'
@@ -20,27 +19,18 @@ export function HeroSection() {
 
   return (
     <section className="hero-gradient relative overflow-hidden text-white">
-      {/* Subtle animated background shapes */}
-      <motion.div
+      {/* Subtle decorative background shapes */}
+      <div
         aria-hidden="true"
-        animate={{ y: [0, -12, 0], rotate: [0, 6, 0] }}
-        transition={{ duration: 8, repeat: Infinity, ease: 'easeInOut' }}
         className="pointer-events-none absolute -left-20 top-10 h-72 w-72 rounded-full bg-white/10 blur-2xl"
       />
-      <motion.div
+      <div
         aria-hidden="true"
-        animate={{ y: [0, 16, 0], rotate: [0, -8, 0] }}
-        transition={{ duration: 10, repeat: Infinity, ease: 'easeInOut' }}
         className="pointer-events-none absolute -right-24 bottom-0 h-80 w-80 rounded-full bg-amber-300/20 blur-3xl"
       />
 
       <div className="relative mx-auto grid max-w-7xl grid-cols-1 items-center gap-10 px-4 py-14 sm:px-6 sm:py-20 lg:grid-cols-12 lg:px-8">
-        <motion.div
-          initial={{ opacity: 0, y: 16 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.4 }}
-          className="lg:col-span-7"
-        >
+        <div className="lg:col-span-7">
           <span className="inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/15 px-3.5 py-1.5 text-xs font-bold tracking-wide backdrop-blur-sm">
             <Sparkles className="h-3.5 w-3.5 text-amber-300" />
             100% Free • CBSE &amp; MP Board • Class 6 to 12
@@ -151,15 +141,10 @@ export function HeroSection() {
               </span>
             ))}
           </div>
-        </motion.div>
+        </div>
 
         {/* Solution Preview Card Illustration */}
-        <motion.div
-          initial={{ opacity: 0, scale: 0.96 }}
-          animate={{ opacity: 1, scale: 1 }}
-          transition={{ duration: 0.45, delay: 0.08 }}
-          className="lg:col-span-5"
-        >
+        <div className="lg:col-span-5">
           <div className="relative mx-auto max-w-md">
             <div className="rounded-3xl border border-white/25 bg-slate-950/35 p-5 shadow-2xl backdrop-blur-md">
               <div className="flex items-center justify-between border-b border-white/15 pb-3">
@@ -235,7 +220,7 @@ export function HeroSection() {
               </div>
             </div>
           </div>
-        </motion.div>
+        </div>
       </div>
     </section>
   )

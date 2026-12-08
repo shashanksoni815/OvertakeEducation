@@ -2,6 +2,7 @@ import { ArrowLeft, BookOpen, Search } from 'lucide-react'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import { Breadcrumbs, type BreadcrumbItem } from '@/components/Breadcrumbs'
 import { SEO } from '@/components/SEO'
+import { buildBreadcrumbListSchema, getSiteUrl } from '@/lib/seo'
 import { useUiStore } from '@/store/uiStore'
 
 interface SectionPlaceholderProps {
@@ -76,6 +77,7 @@ export function SectionPlaceholderPage({
         title={dynamicHeading}
         description={description}
         canonicalPath={location.pathname}
+        jsonLd={buildBreadcrumbListSchema(breadcrumbItems, location.pathname, getSiteUrl())}
       />
 
       <div className="mx-auto max-w-7xl px-4 pt-6 sm:px-6 lg:px-8">

@@ -1,8 +1,9 @@
 # Overtake Education - Fullstack Monorepo
 
-This repository contains the fullstack architecture for **Overtake Education**:
-- **Frontend**: React + Vite + TypeScript (TSX)
-- **Backend**: Node.js + Express + TypeScript executed with `tsx`
+Overtake Education is an Indian ed-tech platform with the goal of becoming India's biggest free learning platform, starting with high-quality NCERT solutions for CBSE and MP Board (Classes 6–12).
+
+- **Frontend**: React 19, Vite 8 SSR + Express v5, TypeScript, React Router v7 Data Router, TanStack Query, Tailwind CSS v4, Radix UI, Zustand, KaTeX, react-helmet-async, @dnd-kit, self-hosted Latin WOFF2 fonts (port 3000)
+- **Backend**: Node.js, Express, TypeScript run with `tsx`, MongoDB + Mongoose, JWT cookie auth, bcrypt, zod validation, Cloudinary, node-cron (port 5000)
 
 ---
 
@@ -10,24 +11,41 @@ This repository contains the fullstack architecture for **Overtake Education**:
 
 ```text
 OvertakeEducation/
-├── frontend/             # React + Vite + TypeScript
+├── frontend/                 # Express SSR + React + Vite + TypeScript (port 3000)
+│   ├── server/               # SSR server, RedirectManager, Vite manifest asset resolver, Helmet CSP/security headers
+│   ├── scripts/              # seo-audit.ts (crawler checking status codes, H1, canonicals, meta, JSON-LD & sitemap)
+│   ├── tests/                # ssr.test.tsx (SSR, 404/410, 301 redirects, cache revalidation, security, hydration)
+│   ├── public/
+│   │   ├── fonts/            # Self-hosted Latin WOFF2 fonts (Inter, Plus Jakarta Sans)
+│   │   ├── sample-diagrams/  # SVG diagrams (factor tree, Coulomb's law)
+│   │   └── manifest.webmanifest
+│   └── src/
+│       ├── admin/            # Lazy-loaded client-rendered Admin Panel (/admin, noindex)
+│       ├── components/       # BlockRenderer (KaTeX CSS scoped), SolutionCard, HeroSection, HomeSections, Navbar, Footer, SEO
+│       ├── hooks/            # useContent, useUserData
+│       ├── lib/              # api.ts (SSR-safe fetch + 404/410), seo.ts (canonicals, JSON-LD)
+│       ├── pages/            # Public hierarchy pages, HtmlSitemapPage (/sitemap), SearchPage, AuthShellPage, NotFoundPage
+│       ├── store/            # authStore, uiStore (skipHydration for SSR)
+│       ├── entry-client.tsx  # hydrateRoot + React Router data router hydration
+│       ├── entry-server.tsx  # renderToPipeableStream SSR + React Query dehydration
+│       └── routes.tsx        # Shared React Router v7 routes + loaders + lazy splitting
+│       └── package.json
+│
+├── backend/                  # Node.js + Express + TypeScript (port 5000)
 │   ├── src/
-│   │   ├── App.tsx       # Main React Component
-│   │   ├── main.tsx      # React DOM entry point
-│   │   └── ...
-│   ├── vite.config.ts    # Vite configuration with API proxy to port 5000
-│   ├── tsconfig.json     # TypeScript config
+│   │   ├── config/           # MongoDB connection
+│   │   ├── controllers/      # auth, content, seo (sitemaps/redirects), admin*, publicInteraction
+│   │   ├── middleware/       # JWT auth, adminAuth (role matrix, CSRF protection, noindex) & errorHandler
+│   │   ├── models/           # Mongoose schemas + compound SEO/publish indexes + Redirect & SiteSettings
+│   │   ├── routes/           # /api/auth, /api/content, /api/seo, /api/admin, /api/contact, /api/newsletter
+│   │   ├── services/         # scheduler.ts (cron publisher + SSR /__revalidate trigger) & storage/
+│   │   ├── seed/             # contentSeed.ts & clearSeed.ts
+│   │   ├── utils/            # publishValidator.ts, fileSecurity.ts, youtube.ts, cloudinary.ts, auditLogger.ts
+│   │   └── types/            # blocks.ts
+│   ├── tests/                # content.test.ts, admin.test.ts, seo.test.ts (Supertest + Vitest)
 │   └── package.json
 │
-├── backend/              # Node.js + Express + TypeScript
-│   ├── src/
-│   │   ├── index.ts      # Server entry point (Express, CORS, dotenv)
-│   │   └── routes/
-│   │       └── api.ts    # REST API endpoints (/api/health, /api/message)
-│   ├── tsconfig.json     # TypeScript config
-│   ├── .env              # Environment variables (PORT=5000)
-│   └── package.json      # Scripts: dev (tsx watch), build (tsc), start (node)
-│
+├── CONTEXT.md                # Single source of truth & completed work log
 └── README.md
 ```
 
@@ -35,39 +53,91 @@ OvertakeEducation/
 
 ## Quick Start
 
-### 1. Backend
+### 1. Database & Backend
 
-Navigate to the `backend` directory and start the development server:
+Ensure MongoDB is running locally on port 27017:
 
 ```bash
 cd backend
 npm run dev
 ```
 
-- Server starts at: [http://localhost:5000](http://localhost:5000)
-- Health check endpoint: [http://localhost:5000/api/health](http://localhost:5000/api/health)
-- API message endpoint: [http://localhost:5000/api/message](http://localhost:5000/api/message)
-- Live reload is powered by **`tsx watch`** for instantaneous TypeScript execution.
+- Server: [http://localhost:5000](http://localhost:5000)
+- Health check: [http://localhost:5000/api/health](http://localhost:5000/api/health)
+- Content API: [http://localhost:5000/api/content/classes](http://localhost:5000/api/content/classes)
 
-To compile TypeScript for production:
+#### Seed Sample Content
+Populate verified sample curriculum data (Class 10 Maths Ch 1 Exercises 1.1 & 1.2, Class 10 Science Ch 1, and Class 12 Physics Ch 1):
 ```bash
-npm run build
-npm start
+npm run seed:content
+```
+To reset sample data:
+```bash
+npm run seed:content:clear
 ```
 
-### 2. Frontend
+#### Run Backend Tests
+```bash
+npm test
+```
 
-In a separate terminal, navigate to the `frontend` directory and start the Vite dev server:
+### 2. Frontend (SSR Dev & Production)
+
+In a separate terminal:
 
 ```bash
 cd frontend
 npm run dev
 ```
 
-- Vite dev server starts at: [http://localhost:3000](http://localhost:3000)
-- API requests to `/api/*` are automatically proxied to the backend on `http://localhost:5000`.
+- Web App (SSR with Vite HMR): [http://localhost:3000](http://localhost:3000)
+- Sitemap Index: [http://localhost:3000/sitemap.xml](http://localhost:3000/sitemap.xml) · HTML Sitemap: [http://localhost:3000/sitemap](http://localhost:3000/sitemap)
+- All `/api/*` and dev `/uploads/*` requests proxy automatically to port 5000.
 
-To build frontend for production:
+#### Run Frontend Tests, Lint & SEO Audit
 ```bash
-npm run build
+npm test
+npm run lint
+npm run seo:audit
 ```
+
+#### Build & Run Production SSR
+```bash
+# Inside backend/
+npm run build && npm run start
+
+# Inside frontend/ (builds dist/client + dist/server and starts Express SSR on :3000)
+npm run build && npm run start
+```
+
+Configure production environment variables before go-live:
+- `frontend/.env`: `PORT=3000`, `SITE_URL`, `API_URL`, `REVALIDATE_SECRET`, `ALLOW_INDEXING=true`, `CSP_MODE=enforce`, `TRUST_PROXY=true`
+- `backend/.env`: `SITE_URL`, `SSR_REVALIDATE_URL`, `REVALIDATE_SECRET`
+
+---
+
+## Content Hierarchy & URLs
+- `/ncert-solutions` - Overview of all classes (6–12) with board toggle
+- `/ncert-solutions/class-10` - Class 10 subjects and popular chapters
+- `/ncert-solutions/class-10/maths` - Class 10 Maths chapter directory
+- `/ncert-solutions/class-10/maths/chapter-1-real-numbers` - Chapter overview, key points & exercises
+- `/ncert-solutions/class-10/maths/chapter-1-real-numbers/exercise-1-1` - Step-by-step solutions with KaTeX formulas and SVG diagrams
+- `/contact` - Student inquiry and feedback form (with honeypot bot trap)
+
+---
+
+## Admin Workspace (`/admin`)
+
+The admin panel is code-split and protected by server-side role validation:
+- **Roles**:
+  - `student`: Standard learner (redirected to `/` if attempting to enter `/admin`)
+  - `editor`: Draft/Review content, upload media, submit for publication
+  - `admin`: Publish/schedule content, delete media, bulk CSV/JSON import, site settings, banners, messages, user management
+  - `superadmin`: Admin & superadmin management, hard deletion, immutable security audit logs
+- **Capabilities**:
+  - **Custom Block Editor**: Drag-and-drop sortable blocks (`text`, `math` with live KaTeX compiler, `image` with required alt text, `table` matrix, `video` YouTube embed, `finalAnswer`)
+  - **Publish Validation**: Verifies LaTeX syntax, alt text, image dimensions, YouTube ID format, and mandatory final answers before publishing
+  - **Revisions & Rollback**: Automatic 20-revision history tracking with pre-restore snapshots
+  - **Media Library**: Automatic WebP conversion, Cloudinary upload with local disk dev fallback, and reference-protected deletion
+  - **Automated Publishing**: Minute-interval cron scheduler checking scheduled items and purging in-memory API cache
+  - **Security & SEO**: State-changing CSRF protection (`X-Requested-With` header check), and strict `noindex, nofollow` on all admin endpoints and pages

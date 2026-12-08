@@ -6,6 +6,8 @@ export interface IUser extends Document {
   email: string;
   password?: string;
   role: 'student' | 'editor' | 'admin' | 'superadmin';
+  isActive: boolean;
+  tokenVersion: number;
   createdAt: Date;
   updatedAt: Date;
   comparePassword(candidate: string): Promise<boolean>;
@@ -22,6 +24,8 @@ const userSchema = new Schema<IUser>(
       default: 'student',
       index: true,
     },
+    isActive: { type: Boolean, default: true, index: true },
+    tokenVersion: { type: Number, default: 0 },
   },
   { timestamps: true }
 );

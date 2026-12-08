@@ -9,21 +9,39 @@ import {
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { BrandLogo } from '@/components/BrandLogo'
-import { ORDERED_CLASS_LEVELS, SUBJECTS } from '@/data/curriculum'
+import { ORDERED_CLASS_LEVELS } from '@/data/curriculum'
+import { fetchApi } from '@/lib/api'
+
+const FOOTER_SUBJECT_LINKS = [
+  { label: 'Class 10 Maths', href: '/ncert-solutions/class-10/maths' },
+  { label: 'Class 10 Science', href: '/ncert-solutions/class-10/science' },
+  { label: 'Class 12 Physics', href: '/ncert-solutions/class-12/physics' },
+  { label: 'Class 12 Chemistry', href: '/ncert-solutions/class-12/chemistry' },
+  { label: 'All Classes & Subjects', href: '/ncert-solutions' },
+] as const
 
 export function Footer() {
   const [email, setEmail] = useState('')
-  const [status, setStatus] = useState<'idle' | 'success' | 'error'>('idle')
+  const [status, setStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle')
 
-  const handleSubscribe = (event: FormEvent<HTMLFormElement>) => {
+  const handleSubscribe = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     const valid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
     if (!valid) {
       setStatus('error')
       return
     }
-    setStatus('success')
-    setEmail('')
+    try {
+      setStatus('loading')
+      await fetchApi('/api/newsletter', {
+        method: 'POST',
+        body: JSON.stringify({ email: email.trim(), source: 'footer' }),
+      })
+      setStatus('success')
+      setEmail('')
+    } catch {
+      setStatus('error')
+    }
   }
 
   return (
@@ -111,14 +129,14 @@ export function Footer() {
 
           <div className="lg:col-span-2">
             <h3 className="font-heading text-sm font-bold text-ink">Subjects</h3>
-            <ul className="mt-4 space-y-2.5 text-sm">
-              {SUBJECTS.slice(0, 7).map((sub) => (
-                <li key={sub.slug}>
+            <ul className="mt-4 space-y-2 text-sm">
+              {FOOTER_SUBJECT_LINKS.map((sub) => (
+                <li key={sub.href}>
                   <Link
-                    to={`/ncert-solutions/class-10/${sub.slug}`}
+                    to={sub.href}
                     className="text-muted transition-colors hover:text-primary"
                   >
-                    {sub.name}
+                    {sub.label}
                   </Link>
                 </li>
               ))}
@@ -131,6 +149,11 @@ export function Footer() {
               <li>
                 <Link to="/ncert-solutions" className="text-muted transition-colors hover:text-primary">
                   NCERT Solutions
+                </Link>
+              </li>
+              <li>
+                <Link to="/sitemap" className="text-muted transition-colors hover:text-primary">
+                  HTML Sitemap
                 </Link>
               </li>
               <li>

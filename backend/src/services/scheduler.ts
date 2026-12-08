@@ -1,0 +1,109 @@
+import cron, { ScheduledTask } from 'node-cron';
+import { Board } from '../models/Board';
+import { ClassLevel } from '../models/ClassLevel';
+import { Subject } from '../models/Subject';
+import { Chapter } from '../models/Chapter';
+import { Exercise } from '../models/Exercise';
+import { Solution } from '../models/Solution';
+import { invalidateSitemapCache } from '../controllers/seoController';
+
+let cacheVersion = 1;
+
+export function getCacheVersion(): number {
+  return cacheVersion;
+}
+
+export async function notifySsrRevalidate(): Promise<void> {
+  if (process.env.NODE_ENV === 'test' && !process.env.SSR_REVALIDATE_URL) {
+    return;
+  }
+  const ssrBase = (process.env.SSR_REVALIDATE_URL || process.env.CLIENT_URL || 'http://localhost:3000').replace(/\/+$/, '');
+  const secret = process.env.REVALIDATE_SECRET || 'overtake_revalidate_secret_dev';
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 1500);
+  try {
+    await fetch(`${ssrBase}/__revalidate`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-revalidate-secret': secret,
+      },
+      body: JSON.stringify({ reason: 'content_mutation', cacheVersion }),
+      signal: controller.signal,
+    });
+  } catch {
+    // SSR server might not be running during standalone backend tests or startup
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+export function clearApiCache(): void {
+  cacheVersion++;
+  invalidateSitemapCache();
+  void notifySsrRevalidate();
+  if (process.env.NODE_ENV !== 'test') {
+    console.log(`🧹 In-memory API & sitemap cache cleared (new version: ${cacheVersion})`);
+  }
+}
+
+/**
+ * Checks all content collections for scheduled items whose publishedAt timestamp has passed,
+ * and publishes them automatically.
+ */
+export async function checkScheduledPublishing(): Promise<number> {
+  const now = new Date();
+  const filter = {
+    status: 'scheduled' as const,
+    publishedAt: { $lte: now },
+    deletedAt: null,
+  };
+
+  const [bRes, clRes, subRes, chRes, exRes, solRes] = await Promise.all([
+    Board.updateMany(filter, { $set: { status: 'published' } }),
+    ClassLevel.updateMany(filter, { $set: { status: 'published' } }),
+    Subject.updateMany(filter, { $set: { status: 'published' } }),
+    Chapter.updateMany(filter, { $set: { status: 'published', contentUpdatedAt: now } }),
+    Exercise.updateMany(filter, { $set: { status: 'published', contentUpdatedAt: now } }),
+    Solution.updateMany(filter, { $set: { status: 'published', contentUpdatedAt: now } }),
+  ]);
+
+  const totalPublished =
+    bRes.modifiedCount +
+    clRes.modifiedCount +
+    subRes.modifiedCount +
+    chRes.modifiedCount +
+    exRes.modifiedCount +
+    solRes.modifiedCount;
+
+  if (totalPublished > 0) {
+    console.log(`⏰ Scheduled publisher: published ${totalPublished} pending item(s).`);
+    clearApiCache();
+  }
+
+  return totalPublished;
+}
+
+let schedulerJob: ScheduledTask | null = null;
+
+export function startScheduler(): void {
+  if (schedulerJob) return;
+
+  schedulerJob = cron.schedule('* * * * *', async () => {
+    try {
+      await checkScheduledPublishing();
+    } catch (err) {
+      console.error('Error executing scheduled publishing task:', err);
+    }
+  });
+
+  console.log('⏰ Background content scheduler started (running every minute)');
+}
+
+export function stopScheduler(): void {
+  if (schedulerJob) {
+    schedulerJob.stop();
+    schedulerJob = null;
+  }
+}

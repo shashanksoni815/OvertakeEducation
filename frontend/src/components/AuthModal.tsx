@@ -24,18 +24,14 @@ export function AuthModal() {
     register,
   } = useAuthStore()
 
-  const [tab, setTab] = useState<'login' | 'register'>(authModalTab)
+  const [internalTab, setInternalTab] = useState<'login' | 'register' | null>(null)
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
 
-  // Sync internal tab state with store
-  useEffect(() => {
-    setTab(authModalTab)
-    setError(null)
-  }, [authModalTab, authModalOpen])
+  const tab = internalTab ?? authModalTab
 
   // 10-second automatic prompt for logged-out visitors
   useEffect(() => {
@@ -83,6 +79,8 @@ export function AuthModal() {
 
   const handleOpenChange = (open: boolean) => {
     if (!open) {
+      setInternalTab(null)
+      setError(null)
       // When dismissed without logging in, set 24h cooldown in localStorage
       if (!isAuthenticated && typeof window !== 'undefined') {
         try {
@@ -181,7 +179,7 @@ export function AuthModal() {
             <div className="flex flex-col justify-between p-6 md:col-span-7 sm:p-8">
               <div>
                 <div className="flex items-center justify-between">
-                  <BrandLogo size="sm" />
+                  <BrandLogo />
                   <Dialog.Close
                     aria-label="Close"
                     className="rounded-xl p-1.5 text-muted transition-colors hover:bg-surface-alt hover:text-ink focus:outline-none focus:ring-2 focus:ring-primary"
@@ -209,7 +207,7 @@ export function AuthModal() {
                   <button
                     type="button"
                     onClick={() => {
-                      setTab('login')
+                      setInternalTab('login')
                       setError(null)
                     }}
                     className={cn(
@@ -224,7 +222,7 @@ export function AuthModal() {
                   <button
                     type="button"
                     onClick={() => {
-                      setTab('register')
+                      setInternalTab('register')
                       setError(null)
                     }}
                     className={cn(
@@ -333,7 +331,7 @@ export function AuthModal() {
                       <button
                         type="button"
                         onClick={() => {
-                          setTab('register')
+                          setInternalTab('register')
                           setError(null)
                         }}
                         className="font-bold text-primary hover:underline"
@@ -347,7 +345,7 @@ export function AuthModal() {
                       <button
                         type="button"
                         onClick={() => {
-                          setTab('login')
+                          setInternalTab('login')
                           setError(null)
                         }}
                         className="font-bold text-primary hover:underline"

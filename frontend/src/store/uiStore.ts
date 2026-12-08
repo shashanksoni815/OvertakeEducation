@@ -93,6 +93,7 @@ export const useUiStore = create<UiState>()(
     {
       name: 'overtake-ui',
       storage: createJSONStorage(() => ssrSafeStorage),
+      skipHydration: true,
       partialize: (state) => ({
         theme: state.theme,
         hasExplicitTheme: state.hasExplicitTheme,

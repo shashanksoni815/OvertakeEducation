@@ -2,16 +2,16 @@ export interface User {
   _id: string
   name: string
   email: string
-  role: 'student' | 'editor' | 'admin'
+  role: 'student' | 'editor' | 'admin' | 'superadmin'
 }
 
 export type ContentBlock =
-  | { type: 'text'; markdown: string }
-  | { type: 'math'; latex: string }
-  | { type: 'image'; src: string; alt: string; caption?: string; width: number; height: number }
-  | { type: 'table'; headers: string[]; rows: string[][] }
-  | { type: 'video'; youtubeId: string; title: string }
-  | { type: 'finalAnswer'; markdown: string }
+  | { id?: string; type: 'text'; markdown: string; content?: string }
+  | { id?: string; type: 'math'; latex: string; displayMode?: boolean }
+  | { id?: string; type: 'image'; src: string; alt: string; caption?: string; width: number; height: number }
+  | { id?: string; type: 'table'; headers: string[]; rows: string[][] }
+  | { id?: string; type: 'video'; youtubeId: string; title: string }
+  | { id?: string; type: 'finalAnswer'; markdown: string; answer?: string }
 
 export interface Board {
   _id: string
@@ -29,6 +29,13 @@ export interface ClassLevelItem {
   slug: string
   description?: string
   order: number
+  noindex?: boolean
+  canonicalOverride?: string
+  seoTitle?: string
+  seoDescription?: string
+  ogImage?: string
+  publishedAt?: string
+  updatedAt?: string
 }
 
 export interface SubjectItem {
@@ -40,6 +47,13 @@ export interface SubjectItem {
   description?: string
   order: number
   chaptersCount?: number
+  noindex?: boolean
+  canonicalOverride?: string
+  seoTitle?: string
+  seoDescription?: string
+  ogImage?: string
+  publishedAt?: string
+  updatedAt?: string
 }
 
 export interface ChapterItem {
@@ -57,6 +71,14 @@ export interface ChapterItem {
   faqs?: Array<{ question: string; answer: string }>
   exercisesCount?: number
   solutionsCount?: number
+  noindex?: boolean
+  canonicalOverride?: string
+  seoTitle?: string
+  seoDescription?: string
+  ogImage?: string
+  publishedAt?: string
+  updatedAt?: string
+  contentUpdatedAt?: string
 }
 
 export interface ExerciseItem {
@@ -69,6 +91,14 @@ export interface ExerciseItem {
   chapterSlug: string
   description?: string
   order: number
+  noindex?: boolean
+  canonicalOverride?: string
+  seoTitle?: string
+  seoDescription?: string
+  ogImage?: string
+  publishedAt?: string
+  updatedAt?: string
+  contentUpdatedAt?: string
 }
 
 export interface SolutionItem {

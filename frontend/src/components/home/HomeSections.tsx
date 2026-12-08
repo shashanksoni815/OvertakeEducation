@@ -1,6 +1,4 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import * as Accordion from '@radix-ui/react-accordion'
-import { motion, useInView } from 'framer-motion'
 import {
   ArrowRight,
   Award,
@@ -22,7 +20,7 @@ import {
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { SubjectIcon } from '@/components/SubjectIcon'
-import { BOARDS, CLASSES, SUBJECTS, getClassInfo, getSubjectBySlug } from '@/data/curriculum'
+import { BOARDS, CLASSES, SUBJECTS, getClassInfo, getSubjectBySlug, type SubjectSlug } from '@/data/curriculum'
 import {
   FAQS,
   PLACEHOLDER_STATS,
@@ -31,7 +29,7 @@ import {
   WHY_OVERTAKE_FEATURES,
   type WhyFeature,
 } from '@/data/homeContent'
-import { usePopularChapters } from '@/hooks/useContent'
+import { useClassDetail, usePopularChapters } from '@/hooks/useContent'
 import { cn } from '@/lib/cn'
 import { useUiStore } from '@/store/uiStore'
 
@@ -91,18 +89,13 @@ export function ClassSelectorSection() {
       </div>
 
       <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {CLASSES.map((item, idx) => {
+        {CLASSES.map((item) => {
           const isSelected = selectedClass === item.level
           return (
-            <motion.div
+            <div
               key={item.level}
-              initial={{ opacity: 0, y: 14 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, margin: '-40px' }}
-              transition={{ duration: 0.28, delay: idx * 0.04 }}
-              whileHover={{ y: -4 }}
               className={cn(
-                'card-surface group relative flex flex-col justify-between rounded-2xl p-5 transition-all',
+                'card-surface group relative flex flex-col justify-between rounded-2xl p-5 transition-all duration-200 hover:-translate-y-1',
                 item.isBoardPriority && 'border-primary/35 ring-1 ring-primary/15',
                 isSelected && 'ring-2 ring-[#FF8A00]',
               )}
@@ -152,7 +145,7 @@ export function ClassSelectorSection() {
                   <ArrowRight className="h-3.5 w-3.5" />
                 </Link>
               </div>
-            </motion.div>
+            </div>
           )
         })}
       </div>
@@ -163,6 +156,10 @@ export function ClassSelectorSection() {
 export function SubjectsGridSection() {
   const selectedClass = useUiStore((s) => s.selectedClass)
   const selectedBoard = useUiStore((s) => s.selectedBoard)
+  const { data: classDetail } = useClassDetail(`class-${selectedClass}`)
+  const liveSlugs = new Set(
+    classDetail && 'subjects' in classDetail ? classDetail.subjects.map((s) => s.slug) : [],
+  )
 
   const classInfo = getClassInfo(selectedClass)
   const subjects = SUBJECTS.filter((sub) =>
@@ -193,26 +190,23 @@ export function SubjectsGridSection() {
         </div>
 
         <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {subjects.map((subject, idx) => (
-            <motion.div
-              key={subject.slug}
-              initial={{ opacity: 0, y: 12 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, margin: '-30px' }}
-              transition={{ duration: 0.25, delay: idx * 0.04 }}
-              whileHover={{ y: -3 }}
-            >
-              <Link
-                to={`/ncert-solutions/class-${selectedClass}/${subject.slug}`}
-                className="card-surface flex h-full items-start gap-4 rounded-2xl p-5 transition-shadow hover:shadow-lg"
-              >
+          {subjects.map((subject) => {
+            const isAvailable = liveSlugs.has(subject.slug)
+            const cardInner = (
+              <>
                 <SubjectIcon subject={subject.slug} color={subject.color} size="lg" />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between gap-2">
                     <h3 className="truncate font-heading text-base font-bold text-ink">
                       {subject.name}
                     </h3>
-                    <ArrowRight className="h-4 w-4 shrink-0 text-muted" />
+                    {isAvailable ? (
+                      <ArrowRight className="h-4 w-4 shrink-0 text-muted" />
+                    ) : (
+                      <span className="shrink-0 rounded-md bg-surface-alt px-1.5 py-0.5 text-[10px] font-bold text-muted">
+                        Soon
+                      </span>
+                    )}
                   </div>
                   <p className="mt-1 text-xs leading-relaxed text-muted">
                     {subject.description}
@@ -227,9 +221,33 @@ export function SubjectsGridSection() {
                     {selectedBoard === 'cbse' ? 'CBSE' : 'MP Board'} • Class {selectedClass}
                   </span>
                 </div>
-              </Link>
-            </motion.div>
-          ))}
+              </>
+            )
+
+            return (
+              <div
+                key={subject.slug}
+                className={
+                  isAvailable
+                    ? 'transition-transform duration-200 hover:-translate-y-1'
+                    : 'opacity-85'
+                }
+              >
+                {isAvailable ? (
+                  <Link
+                    to={`/ncert-solutions/class-${selectedClass}/${subject.slug}`}
+                    className="card-surface flex h-full items-start gap-4 rounded-2xl p-5 transition-shadow hover:shadow-lg"
+                  >
+                    {cardInner}
+                  </Link>
+                ) : (
+                  <div className="card-surface flex h-full items-start gap-4 rounded-2xl p-5">
+                    {cardInner}
+                  </div>
+                )}
+              </div>
+            )
+          })}
         </div>
       </div>
     </section>
@@ -296,7 +314,7 @@ export function PopularChaptersSection() {
         <div className="mt-8 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
           {chaptersList ? (
             chaptersList.map((chapter) => {
-              const subject = getSubjectBySlug(chapter.subjectSlug)
+              const subject = getSubjectBySlug(chapter.subjectSlug as SubjectSlug)
               const href = `/ncert-solutions/${chapter.classSlug}/${chapter.subjectSlug}/${chapter.slug}`
               return (
                 <Link
@@ -438,8 +456,27 @@ interface StatCounterProps {
 
 function StatCounter({ target, suffix, label }: StatCounterProps) {
   const ref = useRef<HTMLDivElement>(null)
-  const inView = useInView(ref, { once: true })
+  const [inView, setInView] = useState(false)
   const [count, setCount] = useState(0)
+
+  useEffect(() => {
+    const el = ref.current
+    if (!el || typeof IntersectionObserver === 'undefined') {
+      setInView(true)
+      return
+    }
+    const obs = new IntersectionObserver(
+      ([entry]) => {
+        if (entry?.isIntersecting) {
+          setInView(true)
+          obs.disconnect()
+        }
+      },
+      { threshold: 0.1 },
+    )
+    obs.observe(el)
+    return () => obs.disconnect()
+  }, [])
 
   useEffect(() => {
     if (!inView) return
@@ -572,12 +609,9 @@ export function TestimonialsCarouselSection() {
 
         <div className="lg:col-span-7">
           {currentTestimonial && (
-            <motion.div
+            <div
               key={currentTestimonial.id}
-              initial={{ opacity: 0, x: 12 }}
-              animate={{ opacity: 1, x: 0 }}
-              transition={{ duration: 0.25 }}
-              className="card-surface rounded-3xl p-6 sm:p-8"
+              className="card-surface rounded-3xl p-6 transition-opacity duration-200 sm:p-8"
             >
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
@@ -594,7 +628,7 @@ export function TestimonialsCarouselSection() {
               <blockquote className="mt-5 text-base leading-relaxed text-ink">
                 &ldquo;{currentTestimonial.quote}&rdquo;
               </blockquote>
-            </motion.div>
+            </div>
           )}
         </div>
       </div>
@@ -612,30 +646,23 @@ export function FaqAccordionSection() {
         </h2>
       </div>
 
-      <Accordion.Root
-        type="single"
-        collapsible
-        defaultValue={FAQS[0]?.id}
-        className="mx-auto mt-8 max-w-3xl space-y-3"
-      >
-        {FAQS.map((faq) => (
-          <Accordion.Item
+      <div className="mx-auto mt-8 max-w-3xl space-y-3">
+        {FAQS.map((faq, idx) => (
+          <details
             key={faq.id}
-            value={faq.id}
-            className="card-surface overflow-hidden rounded-2xl"
+            open={idx === 0}
+            className="card-surface group overflow-hidden rounded-2xl"
           >
-            <Accordion.Header>
-              <Accordion.Trigger className="group flex w-full items-center justify-between gap-4 px-5 py-4 text-left font-heading text-sm font-bold text-ink sm:text-base">
-                <span>{faq.question}</span>
-                <ChevronDown className="h-4 w-4 shrink-0 text-muted transition-transform duration-200 group-data-[state=open]:rotate-180" />
-              </Accordion.Trigger>
-            </Accordion.Header>
-            <Accordion.Content className="px-5 pb-4 text-sm leading-relaxed text-muted">
+            <summary className="flex w-full cursor-pointer list-none items-center justify-between gap-4 px-5 py-4 text-left font-heading text-sm font-bold text-ink sm:text-base">
+              <span>{faq.question}</span>
+              <ChevronDown className="h-4 w-4 shrink-0 text-muted transition-transform duration-200 group-open:rotate-180" />
+            </summary>
+            <div className="px-5 pb-4 text-sm leading-relaxed text-muted">
               {faq.answer}
-            </Accordion.Content>
-          </Accordion.Item>
+            </div>
+          </details>
         ))}
-      </Accordion.Root>
+      </div>
     </section>
   )
 }

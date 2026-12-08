@@ -1,37 +1,43 @@
 import { Helmet } from 'react-helmet-async'
+import {
+  SITE_NAME,
+  buildSeoDescription,
+  buildSeoTitle,
+  getSiteUrl,
+  resolveCanonicalUrl,
+  resolveOgImageUrl,
+  safeJsonLdStringify,
+  type JsonLdObject,
+} from '@/lib/seo'
 
-export interface JsonLdObject {
-  '@context': 'https://schema.org'
-  '@type': string
-  [key: string]: unknown
-}
+export type { JsonLdObject }
 
 interface SEOProps {
   title: string
   description: string
   canonicalPath?: string
+  canonicalOverride?: string
   ogImage?: string
   ogType?: 'website' | 'article'
   noindex?: boolean
   jsonLd?: JsonLdObject | readonly JsonLdObject[]
 }
 
-const SITE_NAME = 'Overtake Education'
-const SITE_ORIGIN = 'https://overtakeeducation.in'
-const DEFAULT_OG_IMAGE = `${SITE_ORIGIN}/og-default.png`
-
 export function SEO({
   title,
   description,
   canonicalPath = '/',
-  ogImage = DEFAULT_OG_IMAGE,
+  canonicalOverride,
+  ogImage,
   ogType = 'website',
   noindex = false,
   jsonLd,
 }: SEOProps) {
-  const fullTitle = title.includes(SITE_NAME) ? title : `${title} | ${SITE_NAME}`
-  const normalizedPath = canonicalPath.startsWith('/') ? canonicalPath : `/${canonicalPath}`
-  const canonicalUrl = `${SITE_ORIGIN}${normalizedPath}`
+  const siteUrl = getSiteUrl()
+  const fullTitle = buildSeoTitle(title)
+  const cleanDescription = buildSeoDescription(description)
+  const canonicalUrl = resolveCanonicalUrl(canonicalPath, canonicalOverride, siteUrl)
+  const resolvedOgImage = resolveOgImageUrl(ogImage, siteUrl)
 
   const schemas: readonly JsonLdObject[] = jsonLd
     ? Array.isArray(jsonLd)
@@ -41,29 +47,30 @@ export function SEO({
 
   return (
     <Helmet>
-      <html lang="en" />
+      <html lang="en-IN" />
       <title>{fullTitle}</title>
-      <meta name="description" content={description} />
+      <meta name="description" content={cleanDescription} />
       <link rel="canonical" href={canonicalUrl} />
-      {noindex && <meta name="robots" content="noindex, nofollow" />}
+      <meta name="robots" content={noindex ? 'noindex, nofollow' : 'index, follow'} />
 
       {/* Open Graph */}
       <meta property="og:site_name" content={SITE_NAME} />
+      <meta property="og:locale" content="en_IN" />
       <meta property="og:type" content={ogType} />
       <meta property="og:title" content={fullTitle} />
-      <meta property="og:description" content={description} />
+      <meta property="og:description" content={cleanDescription} />
       <meta property="og:url" content={canonicalUrl} />
-      <meta property="og:image" content={ogImage} />
+      <meta property="og:image" content={resolvedOgImage} />
 
       {/* Twitter Card */}
       <meta name="twitter:card" content="summary_large_image" />
       <meta name="twitter:title" content={fullTitle} />
-      <meta name="twitter:description" content={description} />
-      <meta name="twitter:image" content={ogImage} />
+      <meta name="twitter:description" content={cleanDescription} />
+      <meta name="twitter:image" content={resolvedOgImage} />
 
       {schemas.map((schema, index) => (
         <script key={`${schema['@type']}-${index}`} type="application/ld+json">
-          {JSON.stringify(schema)}
+          {safeJsonLdStringify(schema)}
         </script>
       ))}
     </Helmet>

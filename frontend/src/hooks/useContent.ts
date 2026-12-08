@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { fetchApi } from '@/lib/api'
+import { ApiError, fetchApi } from '@/lib/api'
 import type {
   Board,
   ClassDetailResponse,
@@ -10,6 +10,27 @@ import type {
   SearchResultsResponse,
   SubjectDetailResponse,
 } from '@/types/content'
+
+export interface NotFoundPayload {
+  __notFound: true
+  status: 404 | 410
+}
+
+export function isNotFoundPayload(val: unknown): val is NotFoundPayload {
+  return Boolean(val && typeof val === 'object' && '__notFound' in val && (val as NotFoundPayload).__notFound)
+}
+
+export async function fetchWithNotFound<T>(path: string): Promise<T | NotFoundPayload> {
+  try {
+    const res = await fetchApi<{ data: T }>(path)
+    return res.data
+  } catch (err) {
+    if (err instanceof ApiError && (err.status === 404 || err.status === 410)) {
+      return { __notFound: true, status: err.status }
+    }
+    throw err
+  }
+}
 
 export function useBoards() {
   return useQuery({
@@ -36,12 +57,7 @@ export function useClasses() {
 export function useClassDetail(classSlug: string) {
   return useQuery({
     queryKey: ['class', classSlug],
-    queryFn: async () => {
-      const res = await fetchApi<{ data: ClassDetailResponse }>(
-        `/api/content/classes/${classSlug}`,
-      )
-      return res.data
-    },
+    queryFn: () => fetchWithNotFound<ClassDetailResponse>(`/api/content/classes/${classSlug}`),
     enabled: Boolean(classSlug),
     staleTime: 2 * 60 * 1000,
   })
@@ -50,12 +66,10 @@ export function useClassDetail(classSlug: string) {
 export function useSubjectDetail(classSlug: string, subjectSlug: string) {
   return useQuery({
     queryKey: ['subject', classSlug, subjectSlug],
-    queryFn: async () => {
-      const res = await fetchApi<{ data: SubjectDetailResponse }>(
+    queryFn: () =>
+      fetchWithNotFound<SubjectDetailResponse>(
         `/api/content/classes/${classSlug}/subjects/${subjectSlug}`,
-      )
-      return res.data
-    },
+      ),
     enabled: Boolean(classSlug && subjectSlug),
     staleTime: 2 * 60 * 1000,
   })
@@ -68,12 +82,10 @@ export function useChapterDetail(
 ) {
   return useQuery({
     queryKey: ['chapter', classSlug, subjectSlug, chapterSlug],
-    queryFn: async () => {
-      const res = await fetchApi<{ data: ChapterDetailResponse }>(
+    queryFn: () =>
+      fetchWithNotFound<ChapterDetailResponse>(
         `/api/content/classes/${classSlug}/subjects/${subjectSlug}/chapters/${chapterSlug}`,
-      )
-      return res.data
-    },
+      ),
     enabled: Boolean(classSlug && subjectSlug && chapterSlug),
     staleTime: 2 * 60 * 1000,
   })
@@ -87,12 +99,10 @@ export function useExerciseDetail(
 ) {
   return useQuery({
     queryKey: ['exercise', classSlug, subjectSlug, chapterSlug, exerciseSlug],
-    queryFn: async () => {
-      const res = await fetchApi<{ data: ExerciseDetailResponse }>(
+    queryFn: () =>
+      fetchWithNotFound<ExerciseDetailResponse>(
         `/api/content/classes/${classSlug}/subjects/${subjectSlug}/chapters/${chapterSlug}/exercises/${exerciseSlug}`,
-      )
-      return res.data
-    },
+      ),
     enabled: Boolean(classSlug && subjectSlug && chapterSlug && exerciseSlug),
     staleTime: 2 * 60 * 1000,
   })

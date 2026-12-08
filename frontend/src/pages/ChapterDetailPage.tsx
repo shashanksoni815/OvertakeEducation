@@ -1,18 +1,25 @@
 import { useParams, Link } from 'react-router-dom'
 import {
-  BookOpen,
   ArrowLeft,
   ArrowRight,
   HelpCircle,
   CheckCircle2,
-  ListOrdered,
   ChevronRight,
+  ExternalLink,
+  Play,
 } from 'lucide-react'
-import { Breadcrumbs } from '@/components/Breadcrumbs'
+import { Breadcrumbs, type BreadcrumbItem } from '@/components/Breadcrumbs'
 import { SEO } from '@/components/SEO'
 import { SkeletonBox } from '@/components/SkeletonLoader'
 import { NotFoundPage } from '@/pages/NotFoundPage'
-import { useChapterDetail } from '@/hooks/useContent'
+import { useChapterDetail, isNotFoundPayload } from '@/hooks/useContent'
+import {
+  SEO_TEMPLATES,
+  buildArticleSchema,
+  buildBreadcrumbListSchema,
+  getSiteUrl,
+  resolveCanonicalUrl,
+} from '@/lib/seo'
 
 export function ChapterDetailPage() {
   const { classSlug, subjectSlug, chapterSlug } = useParams<{
@@ -42,8 +49,9 @@ export function ChapterDetailPage() {
     )
   }
 
-  if (error || !data) {
-    return <NotFoundPage />
+  if (error || !data || isNotFoundPayload(data)) {
+    const isGone = isNotFoundPayload(data) && data.status === 410
+    return <NotFoundPage gone={isGone} />
   }
 
   const {
@@ -56,45 +64,57 @@ export function ChapterDetailPage() {
     otherChapters,
   } = data
 
-  const faqJsonLd =
-    chapter.faqs && chapter.faqs.length > 0
-      ? {
-          '@context': 'https://schema.org',
-          '@type': 'FAQPage',
-          mainEntity: chapter.faqs.map((f) => ({
-            '@type': 'Question',
-            name: f.question,
-            acceptedAnswer: {
-              '@type': 'Answer',
-              text: f.answer,
-            },
-          })),
-        }
-      : undefined
+  const siteUrl = getSiteUrl()
+  const canonicalPath = `/ncert-solutions/${classInfo.slug}/${subject.slug}/${chapter.slug}`
+  const canonicalUrl = resolveCanonicalUrl(canonicalPath, chapter.canonicalOverride, siteUrl)
+  const breadcrumbItems: BreadcrumbItem[] = [
+    { label: 'Home', href: '/' },
+    { label: 'NCERT Solutions', href: '/ncert-solutions' },
+    { label: classInfo.label, href: `/ncert-solutions/${classInfo.slug}` },
+    {
+      label: subject.name,
+      href: `/ncert-solutions/${classInfo.slug}/${subject.slug}`,
+    },
+    { label: `Ch ${chapter.chapterNumber}: ${chapter.title}` },
+  ]
+  const { title, description } = SEO_TEMPLATES.chapterPage(
+    classInfo.level,
+    subject.name,
+    chapter.chapterNumber,
+    chapter.title,
+    chapter.summary,
+    chapter.seoTitle,
+    chapter.seoDescription,
+  )
+  const schemas = [
+    buildBreadcrumbListSchema(breadcrumbItems, canonicalPath, siteUrl),
+    buildArticleSchema({
+      headline: chapter.title,
+      description,
+      image: chapter.ogImage,
+      datePublished: chapter.publishedAt,
+      dateModified: chapter.contentUpdatedAt || chapter.updatedAt || chapter.publishedAt,
+      url: canonicalUrl,
+      siteUrl,
+    }),
+  ]
 
   return (
     <>
       <SEO
-        title={`NCERT Solutions for Class ${classInfo.level} ${subject.name} Chapter ${chapter.chapterNumber}: ${chapter.title}`}
-        description={`Free NCERT Solutions for Class ${classInfo.level} ${subject.name} Chapter ${chapter.chapterNumber} ${chapter.title}. Step-by-step answers for all exercises.`}
-        canonical={`/ncert-solutions/${classInfo.slug}/${subject.slug}/${chapter.slug}`}
-        jsonLd={faqJsonLd}
+        title={title}
+        description={description}
+        canonicalPath={canonicalPath}
+        canonicalOverride={chapter.canonicalOverride}
+        ogImage={chapter.ogImage}
+        ogType="article"
+        noindex={Boolean(chapter.noindex)}
+        jsonLd={schemas}
       />
 
       <div className="border-b border-line bg-surface-alt/40 py-3">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <Breadcrumbs
-            items={[
-              { label: 'Home', href: '/' },
-              { label: 'NCERT Solutions', href: '/ncert-solutions' },
-              { label: classInfo.label, href: `/ncert-solutions/${classInfo.slug}` },
-              {
-                label: subject.name,
-                href: `/ncert-solutions/${classInfo.slug}/${subject.slug}`,
-              },
-              { label: `Ch ${chapter.chapterNumber}: ${chapter.title}`, current: true },
-            ]}
-          />
+          <Breadcrumbs items={breadcrumbItems} />
         </div>
       </div>
 
@@ -117,6 +137,34 @@ export function ChapterDetailPage() {
             <p className="mt-3 text-sm text-muted leading-relaxed max-w-3xl">
               {chapter.summary}
             </p>
+          )}
+
+          {(chapter as any).lectureVideo?.youtubeId && (
+            <div className="mt-6 rounded-2xl border border-line bg-surface-alt/40 p-4 sm:p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <h2 className="text-xs font-bold uppercase tracking-wider text-ink flex items-center gap-2">
+                  <Play className="h-4 w-4 text-rose-500 fill-rose-500" />
+                  <span>{(chapter as any).lectureVideo.title || 'Chapter Video Lecture'}</span>
+                </h2>
+                <a
+                  href={`https://www.youtube.com/watch?v=${(chapter as any).lectureVideo.youtubeId}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 text-xs font-bold text-primary hover:underline"
+                >
+                  Watch on YouTube <ExternalLink className="h-3 w-3" />
+                </a>
+              </div>
+              <div className="aspect-video w-full max-w-2xl overflow-hidden rounded-xl bg-black">
+                <iframe
+                  src={`https://www.youtube-nocookie.com/embed/${(chapter as any).lectureVideo.youtubeId}`}
+                  title={(chapter as any).lectureVideo.title || chapter.title}
+                  className="h-full w-full border-0"
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                  allowFullScreen
+                />
+              </div>
+            </div>
           )}
 
           {chapter.keyPoints && chapter.keyPoints.length > 0 && (
@@ -202,6 +250,29 @@ export function ChapterDetailPage() {
                     {faq.answer}
                   </p>
                 </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Other Chapters in this Subject */}
+        {otherChapters && otherChapters.length > 0 && (
+          <div className="mt-12 card-surface rounded-3xl p-6">
+            <h3 className="text-sm font-bold uppercase tracking-wider text-muted mb-4">
+              More Chapters in {subject.name}
+            </h3>
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
+              {otherChapters.map((ch) => (
+                <Link
+                  key={ch.slug}
+                  to={`/ncert-solutions/${classInfo.slug}/${subject.slug}/${ch.slug}`}
+                  className="flex items-center justify-between rounded-xl border border-line p-3 text-xs font-bold text-ink hover:border-primary/40 hover:bg-surface-alt transition-colors"
+                >
+                  <span className="truncate">
+                    Ch {ch.chapterNumber}: {ch.title}
+                  </span>
+                  <ChevronRight className="h-3.5 w-3.5 text-muted shrink-0 ml-2" />
+                </Link>
               ))}
             </div>
           </div>

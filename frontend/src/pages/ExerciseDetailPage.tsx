@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import { useParams, Link } from 'react-router-dom'
 import {
   Printer,
@@ -6,17 +5,25 @@ import {
   ArrowLeft,
   ArrowRight,
   BookOpen,
+  ExternalLink,
   List,
-  Sparkles,
+  Play,
 } from 'lucide-react'
-import { Breadcrumbs } from '@/components/Breadcrumbs'
+import { Breadcrumbs, type BreadcrumbItem } from '@/components/Breadcrumbs'
 import { SEO } from '@/components/SEO'
 import { SolutionCard } from '@/components/content/SolutionCard'
 import { SkeletonBox } from '@/components/SkeletonLoader'
 import { NotFoundPage } from '@/pages/NotFoundPage'
-import { useExerciseDetail } from '@/hooks/useContent'
+import { useExerciseDetail, isNotFoundPayload } from '@/hooks/useContent'
 import { useProgress, useToggleProgress } from '@/hooks/useUserData'
 import { cn } from '@/lib/cn'
+import {
+  SEO_TEMPLATES,
+  buildArticleSchema,
+  buildBreadcrumbListSchema,
+  getSiteUrl,
+  resolveCanonicalUrl,
+} from '@/lib/seo'
 
 export function ExerciseDetailPage() {
   const { classSlug, subjectSlug, chapterSlug, exerciseSlug } = useParams<{
@@ -54,8 +61,9 @@ export function ExerciseDetailPage() {
     )
   }
 
-  if (error || !data) {
-    return <NotFoundPage />
+  if (error || !data || isNotFoundPayload(data)) {
+    const isGone = isNotFoundPayload(data) && data.status === 410
+    return <NotFoundPage gone={isGone} />
   }
 
   const {
@@ -90,50 +98,70 @@ export function ExerciseDetailPage() {
     }
   }
 
-  // Schema.org Question / Answer structured data
-  const questionJsonLd = {
-    '@context': 'https://schema.org',
-    '@type': 'LearningResource',
-    name: `NCERT Solutions for Class ${classInfo.level} ${subject.name} Chapter ${chapter.chapterNumber} ${exercise.title}`,
-    educationalLevel: `Class ${classInfo.level}`,
-    learningResourceType: 'Practice Problem Solutions',
-  }
+  const siteUrl = getSiteUrl()
+  const canonicalPath = `/ncert-solutions/${classInfo.slug}/${subject.slug}/${chapter.slug}/${exercise.slug}`
+  const canonicalUrl = resolveCanonicalUrl(canonicalPath, exercise.canonicalOverride, siteUrl)
+  const h1Headline = `${exercise.title}: ${chapter.title} Solutions`
+  const breadcrumbItems: BreadcrumbItem[] = [
+    { label: 'Home', href: '/' },
+    { label: 'NCERT Solutions', href: '/ncert-solutions' },
+    { label: classInfo.label, href: `/ncert-solutions/${classInfo.slug}` },
+    {
+      label: subject.name,
+      href: `/ncert-solutions/${classInfo.slug}/${subject.slug}`,
+    },
+    {
+      label: `Ch ${chapter.chapterNumber}`,
+      href: `/ncert-solutions/${classInfo.slug}/${subject.slug}/${chapter.slug}`,
+    },
+    { label: exercise.title },
+  ]
+  const { title, description } = SEO_TEMPLATES.exercisePage(
+    classInfo.level,
+    subject.name,
+    chapter.chapterNumber,
+    chapter.title,
+    exercise.title,
+    exercise.seoTitle,
+    exercise.seoDescription,
+  )
+  const schemas = [
+    buildBreadcrumbListSchema(breadcrumbItems, canonicalPath, siteUrl),
+    buildArticleSchema({
+      headline: h1Headline,
+      description,
+      image: exercise.ogImage,
+      datePublished: exercise.publishedAt,
+      dateModified: exercise.contentUpdatedAt || exercise.updatedAt || exercise.publishedAt,
+      url: canonicalUrl,
+      siteUrl,
+    }),
+  ]
 
   return (
     <>
       <SEO
-        title={`NCERT Solutions for Class ${classInfo.level} ${subject.name} Chapter ${chapter.chapterNumber} ${exercise.title}`}
-        description={`Step-by-step NCERT solutions for Class ${classInfo.level} ${subject.name} Chapter ${chapter.chapterNumber} ${chapter.title} ${exercise.title}. Complete working, formulas, and diagrams.`}
-        canonical={`/ncert-solutions/${classInfo.slug}/${subject.slug}/${chapter.slug}/${exercise.slug}`}
-        jsonLd={questionJsonLd}
+        title={title}
+        description={description}
+        canonicalPath={canonicalPath}
+        canonicalOverride={exercise.canonicalOverride}
+        ogImage={exercise.ogImage}
+        ogType="article"
+        noindex={Boolean(exercise.noindex)}
+        jsonLd={schemas}
       />
 
       {/* Breadcrumb Bar */}
       <div className="border-b border-line bg-surface-alt/40 py-3 print:hidden">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <Breadcrumbs
-            items={[
-              { label: 'Home', href: '/' },
-              { label: 'NCERT Solutions', href: '/ncert-solutions' },
-              { label: classInfo.label, href: `/ncert-solutions/${classInfo.slug}` },
-              {
-                label: subject.name,
-                href: `/ncert-solutions/${classInfo.slug}/${subject.slug}`,
-              },
-              {
-                label: `Ch ${chapter.chapterNumber}`,
-                href: `/ncert-solutions/${classInfo.slug}/${subject.slug}/${chapter.slug}`,
-              },
-              { label: exercise.title, current: true },
-            ]}
-          />
+          <Breadcrumbs items={breadcrumbItems} />
         </div>
       </div>
 
       {/* Print-only Header */}
       <div className="hidden print:block p-4 border-b border-gray-400 mb-6">
         <div className="flex justify-between items-center">
-          <h1 className="text-xl font-bold">Overtake Education - Free Learning</h1>
+          <p className="text-xl font-bold">Overtake Education - Free Learning</p>
           <span className="text-sm">www.overtakeeducation.com</span>
         </div>
         <p className="text-xs text-gray-600 mt-1">
@@ -261,6 +289,34 @@ export function ExerciseDetailPage() {
                 <p className="mt-2 text-xs sm:text-sm text-muted">
                   {exercise.description}
                 </p>
+              )}
+
+              {(exercise as any).lectureVideo?.youtubeId && (
+                <div className="mt-6 rounded-2xl border border-line bg-surface-alt/40 p-4 sm:p-5 print:hidden">
+                  <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                    <h2 className="text-xs font-bold uppercase tracking-wider text-ink flex items-center gap-2">
+                      <Play className="h-4 w-4 text-rose-500 fill-rose-500" />
+                      <span>{(exercise as any).lectureVideo.title || `${exercise.title} Video Walkthrough`}</span>
+                    </h2>
+                    <a
+                      href={`https://www.youtube.com/watch?v=${(exercise as any).lectureVideo.youtubeId}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-xs font-bold text-primary hover:underline"
+                    >
+                      Watch on YouTube <ExternalLink className="h-3 w-3" />
+                    </a>
+                  </div>
+                  <div className="aspect-video w-full max-w-2xl overflow-hidden rounded-xl bg-black">
+                    <iframe
+                      src={`https://www.youtube-nocookie.com/embed/${(exercise as any).lectureVideo.youtubeId}`}
+                      title={(exercise as any).lectureVideo.title || exercise.title}
+                      className="h-full w-full border-0"
+                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                      allowFullScreen
+                    />
+                  </div>
+                </div>
               )}
             </div>
 

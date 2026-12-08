@@ -8,7 +8,6 @@ import {
   Search,
   Sparkles,
   Sun,
-  User,
   X,
 } from 'lucide-react'
 import { Link, NavLink } from 'react-router-dom'

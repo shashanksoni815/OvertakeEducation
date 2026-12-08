@@ -1,7 +1,8 @@
 import { Link } from 'react-router-dom'
 import { BookOpen, Sparkles, Flame, ArrowRight, CheckCircle2 } from 'lucide-react'
-import { Breadcrumbs } from '@/components/Breadcrumbs'
+import { Breadcrumbs, type BreadcrumbItem } from '@/components/Breadcrumbs'
 import { SEO } from '@/components/SEO'
+import { SEO_TEMPLATES, buildBreadcrumbListSchema, getSiteUrl } from '@/lib/seo'
 import { BOARDS, ORDERED_CLASS_LEVELS, type BoardSlug } from '@/data/curriculum'
 import { useUiStore } from '@/store/uiStore'
 import { cn } from '@/lib/cn'
@@ -9,23 +10,24 @@ import { cn } from '@/lib/cn'
 export function AllClassesPage() {
   const selectedBoard = useUiStore((s) => s.selectedBoard)
   const setSelectedBoard = useUiStore((s) => s.setSelectedBoard)
+  const { title, description } = SEO_TEMPLATES.allClasses()
+  const breadcrumbItems: BreadcrumbItem[] = [
+    { label: 'Home', href: '/' },
+    { label: 'NCERT Solutions' },
+  ]
 
   return (
     <>
       <SEO
-        title="NCERT Solutions for Class 6, 7, 8, 9, 10, 11, 12 | CBSE & MP Board"
-        description="Free chapter-wise NCERT solutions for Class 6 to 12 CBSE and MP Board. Accurate step-by-step answers, KaTeX formulas, and diagrams."
-        canonical="/ncert-solutions"
+        title={title}
+        description={description}
+        canonicalPath="/ncert-solutions"
+        jsonLd={buildBreadcrumbListSchema(breadcrumbItems, '/ncert-solutions', getSiteUrl())}
       />
 
       <div className="border-b border-line bg-surface-alt/40 py-3">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <Breadcrumbs
-            items={[
-              { label: 'Home', href: '/' },
-              { label: 'NCERT Solutions', current: true },
-            ]}
-          />
+          <Breadcrumbs items={breadcrumbItems} />
         </div>
       </div>
 

@@ -8,9 +8,24 @@ import { Exercise } from '../models/Exercise';
 import { Solution } from '../models/Solution';
 
 const publishedFilter = () => ({
-  status: 'published',
+  status: 'published' as const,
+  deletedAt: null,
   publishedAt: { $lte: new Date() },
 });
+
+async function isArchivedOrDeleted(
+  model: { findOne: (q: Record<string, unknown>) => { select: (s: string) => { lean: () => Promise<any> } } },
+  query: Record<string, unknown>
+): Promise<boolean> {
+  const existing = await model
+    .findOne({
+      ...query,
+      $or: [{ status: 'archived' }, { deletedAt: { $ne: null } }],
+    })
+    .select('_id')
+    .lean();
+  return Boolean(existing);
+}
 
 export async function getBoards(_req: Request, res: Response): Promise<void> {
   const boards = await Board.find(publishedFilter()).select('-__v').sort({ name: 1 }).lean();
@@ -36,6 +51,10 @@ export async function getClassDetail(req: Request, res: Response): Promise<void>
     .lean();
 
   if (!classItem) {
+    if (await isArchivedOrDeleted(ClassLevel, { slug: classSlug })) {
+      res.status(410).json({ error: 'Class content has been archived or removed', gone: true });
+      return;
+    }
     res.status(404).json({ error: 'Class not found' });
     return;
   }
@@ -92,6 +111,13 @@ export async function getSubjectDetail(req: Request, res: Response): Promise<voi
   ]);
 
   if (!classItem || !subject) {
+    if (
+      (await isArchivedOrDeleted(ClassLevel, { slug: classSlug })) ||
+      (await isArchivedOrDeleted(Subject, { classSlug, slug: subjectSlug }))
+    ) {
+      res.status(410).json({ error: 'Subject content has been archived or removed', gone: true });
+      return;
+    }
     res.status(404).json({ error: 'Subject not found' });
     return;
   }
@@ -166,6 +192,14 @@ export async function getChapterDetail(req: Request, res: Response): Promise<voi
   ]);
 
   if (!classItem || !subject || !chapter) {
+    if (
+      (await isArchivedOrDeleted(ClassLevel, { slug: classSlug })) ||
+      (await isArchivedOrDeleted(Subject, { classSlug, slug: subjectSlug })) ||
+      (await isArchivedOrDeleted(Chapter, { classSlug, subjectSlug, slug: chapterSlug }))
+    ) {
+      res.status(410).json({ error: 'Chapter content has been archived or removed', gone: true });
+      return;
+    }
     res.status(404).json({ error: 'Chapter not found' });
     return;
   }
@@ -239,6 +273,15 @@ export async function getExerciseDetail(req: Request, res: Response): Promise<vo
   ]);
 
   if (!classItem || !subject || !chapter || !exercise) {
+    if (
+      (await isArchivedOrDeleted(ClassLevel, { slug: classSlug })) ||
+      (await isArchivedOrDeleted(Subject, { classSlug, slug: subjectSlug })) ||
+      (await isArchivedOrDeleted(Chapter, { classSlug, subjectSlug, slug: chapterSlug })) ||
+      (await isArchivedOrDeleted(Exercise, { classSlug, subjectSlug, chapterSlug, slug: exerciseSlug }))
+    ) {
+      res.status(410).json({ error: 'Exercise content has been archived or removed', gone: true });
+      return;
+    }
     res.status(404).json({ error: 'Exercise not found' });
     return;
   }

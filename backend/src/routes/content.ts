@@ -10,6 +10,7 @@ import {
   getPopularChapters,
   searchContent,
 } from '../controllers/contentController';
+import { getPublicSiteConfig } from '../controllers/publicInteractionController';
 
 const router = Router();
 
@@ -19,6 +20,7 @@ const searchLimiter = rateLimit({
   message: { error: 'Too many search requests, please slow down.' },
 });
 
+router.get('/site', getPublicSiteConfig);
 router.get('/boards', getBoards);
 router.get('/classes', getClasses);
 router.get('/classes/:classSlug', getClassDetail);

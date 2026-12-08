@@ -1,11 +1,12 @@
 import { useParams, Link } from 'react-router-dom'
-import { BookOpen, Flame, ArrowRight, ChevronRight, Layers } from 'lucide-react'
-import { Breadcrumbs } from '@/components/Breadcrumbs'
+import { Flame, ArrowRight, ChevronRight } from 'lucide-react'
+import { Breadcrumbs, type BreadcrumbItem } from '@/components/Breadcrumbs'
 import { SEO } from '@/components/SEO'
 import { SubjectIcon } from '@/components/SubjectIcon'
 import { SkeletonBox } from '@/components/SkeletonLoader'
 import { NotFoundPage } from '@/pages/NotFoundPage'
-import { useClassDetail } from '@/hooks/useContent'
+import { useClassDetail, isNotFoundPayload } from '@/hooks/useContent'
+import { SEO_TEMPLATES, buildBreadcrumbListSchema, getSiteUrl } from '@/lib/seo'
 import { useUiStore } from '@/store/uiStore'
 
 export function ClassDetailPage() {
@@ -29,30 +30,40 @@ export function ClassDetailPage() {
     )
   }
 
-  if (error || !data) {
-    return <NotFoundPage />
+  if (error || !data || isNotFoundPayload(data)) {
+    const isGone = isNotFoundPayload(data) && data.status === 410
+    return <NotFoundPage gone={isGone} />
   }
 
   const { class: classInfo, subjects, popularChapters } = data
   const boardName = selectedBoard === 'cbse' ? 'CBSE' : 'MP Board'
+  const canonicalPath = `/ncert-solutions/${classInfo.slug}`
+  const breadcrumbItems: BreadcrumbItem[] = [
+    { label: 'Home', href: '/' },
+    { label: 'NCERT Solutions', href: '/ncert-solutions' },
+    { label: classInfo.label },
+  ]
+  const { title, description } = SEO_TEMPLATES.classHub(
+    classInfo.level,
+    classInfo.seoTitle,
+    classInfo.seoDescription,
+  )
 
   return (
     <>
       <SEO
-        title={`NCERT Solutions for Class ${classInfo.level} (${boardName}) - All Subjects`}
-        description={`Free NCERT Solutions for Class ${classInfo.level} ${boardName}. Step-by-step textbook solutions for all subjects including Maths and Science.`}
-        canonical={`/ncert-solutions/${classInfo.slug}`}
+        title={title}
+        description={description}
+        canonicalPath={canonicalPath}
+        canonicalOverride={classInfo.canonicalOverride}
+        ogImage={classInfo.ogImage}
+        noindex={Boolean(classInfo.noindex)}
+        jsonLd={buildBreadcrumbListSchema(breadcrumbItems, canonicalPath, getSiteUrl())}
       />
 
       <div className="border-b border-line bg-surface-alt/40 py-3">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <Breadcrumbs
-            items={[
-              { label: 'Home', href: '/' },
-              { label: 'NCERT Solutions', href: '/ncert-solutions' },
-              { label: classInfo.label, current: true },
-            ]}
-          />
+          <Breadcrumbs items={breadcrumbItems} />
         </div>
       </div>
 
@@ -110,7 +121,7 @@ export function ClassDetailPage() {
                 <div>
                   <div className="flex items-center justify-between">
                     <SubjectIcon
-                      subject={subject.slug}
+                      subject={subject.slug as any}
                       color={subject.color}
                       size="lg"
                     />

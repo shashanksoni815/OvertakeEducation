@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react'
+import 'katex/dist/katex.min.css'
 import ReactMarkdown from 'react-markdown'
 import remarkMath from 'remark-math'
 import rehypeKatex from 'rehype-katex'
@@ -7,6 +8,7 @@ import katex from 'katex'
 import { CheckCircle2, Play, ZoomIn, X, ExternalLink } from 'lucide-react'
 import type { ContentBlock } from '@/types/content'
 import { cn } from '@/lib/cn'
+import { buildCloudinarySrcSet } from '@/lib/cloudinary'
 
 // Customize sanitize schema to allow MathML / KaTeX elements and classes safely
 const customSanitizeSchema = {
@@ -39,12 +41,13 @@ const customSanitizeSchema = {
 interface BlockRendererProps {
   block: ContentBlock
   className?: string
+  priority?: boolean
 }
 
-export function BlockRenderer({ block, className }: BlockRendererProps) {
+export function BlockRenderer({ block, className, priority = false }: BlockRendererProps) {
   switch (block.type) {
     case 'text':
-      return <TextBlockRenderer markdown={block.markdown} className={className} />
+      return <TextBlockRenderer markdown={block.markdown || (block as any).content || ''} className={className} />
     case 'math':
       return <MathBlockRenderer latex={block.latex} className={className} />
     case 'image':
@@ -56,6 +59,7 @@ export function BlockRenderer({ block, className }: BlockRendererProps) {
           width={block.width}
           height={block.height}
           className={className}
+          priority={priority}
         />
       )
     case 'table':
@@ -63,7 +67,7 @@ export function BlockRenderer({ block, className }: BlockRendererProps) {
     case 'video':
       return <VideoBlockRenderer youtubeId={block.youtubeId} title={block.title} className={className} />
     case 'finalAnswer':
-      return <FinalAnswerBlockRenderer markdown={block.markdown} className={className} />
+      return <FinalAnswerBlockRenderer markdown={block.markdown || (block as any).answer || ''} className={className} />
     default:
       return null
   }
@@ -119,6 +123,7 @@ export function ImageBlockRenderer({
   width,
   height,
   className,
+  priority = false,
 }: {
   src: string
   alt: string
@@ -126,6 +131,7 @@ export function ImageBlockRenderer({
   width: number
   height: number
   className?: string
+  priority?: boolean
 }) {
   const [lightboxOpen, setLightboxOpen] = useState(false)
 
@@ -153,10 +159,14 @@ export function ImageBlockRenderer({
         >
           <img
             src={src}
+            srcSet={buildCloudinarySrcSet(src) || undefined}
+            sizes="(max-width: 640px) 100vw, (max-width: 1024px) 768px, 1024px"
             alt={alt}
             width={width}
             height={height}
-            loading="lazy"
+            loading={priority ? 'eager' : 'lazy'}
+            decoding="async"
+            fetchPriority={priority ? 'high' : undefined}
             className="max-h-[360px] w-auto max-w-full rounded-xl object-contain"
           />
           <div className="absolute bottom-3 right-3 flex items-center gap-1 rounded-lg bg-slate-900/70 px-2 py-1 text-[11px] font-semibold text-white backdrop-blur-xs opacity-0 transition-opacity group-hover:opacity-100">
@@ -254,13 +264,15 @@ export function VideoBlockRenderer({
   className?: string
 }) {
   const [isPlaying, setIsPlaying] = useState(false)
+  const watchUrl = `https://www.youtube.com/watch?v=${youtubeId}`
+  const embedUrl = `https://www.youtube-nocookie.com/embed/${youtubeId}`
 
   return (
     <div className={cn('my-4 overflow-hidden rounded-2xl border border-line bg-surface shadow-sm', className)}>
       {isPlaying ? (
         <div className="relative aspect-video w-full">
           <iframe
-            src={`https://www.youtube-nocookie.com/embed/${youtubeId}?autoplay=1`}
+            src={`${embedUrl}?autoplay=1`}
             title={title}
             allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
             allowFullScreen
@@ -268,33 +280,59 @@ export function VideoBlockRenderer({
           />
         </div>
       ) : (
-        <div
-          role="button"
-          tabIndex={0}
-          aria-label={`Play video: ${title}`}
-          onClick={() => setIsPlaying(true)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') setIsPlaying(true)
-          }}
-          className="group relative aspect-video w-full cursor-pointer overflow-hidden bg-slate-900"
-        >
-          <img
-            src={`https://img.youtube.com/vi/${youtubeId}/hqdefault.jpg`}
-            alt={title}
-            loading="lazy"
-            className="h-full w-full object-cover opacity-85 transition-transform duration-300 group-hover:scale-105"
-          />
-          <div className="absolute inset-0 bg-slate-950/30 transition-colors group-hover:bg-slate-950/20" />
-          <div className="absolute inset-0 flex items-center justify-center">
-            <div className="flex h-14 w-14 items-center justify-center rounded-full bg-[#FF8A00] text-white shadow-xl shadow-orange-500/30 transition-transform duration-200 group-hover:scale-110">
-              <Play className="ml-1 h-6 w-6 fill-current" />
+        <>
+          <div
+            role="button"
+            tabIndex={0}
+            aria-label={`Play video: ${title}`}
+            onClick={() => setIsPlaying(true)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') setIsPlaying(true)
+            }}
+            className="group relative aspect-video w-full cursor-pointer overflow-hidden bg-slate-900"
+          >
+            <img
+              src={`https://i.ytimg.com/vi/${youtubeId}/hqdefault.jpg`}
+              alt={title}
+              width={480}
+              height={360}
+              loading="lazy"
+              decoding="async"
+              className="h-full w-full object-cover opacity-85 transition-transform duration-300 group-hover:scale-105"
+            />
+            <div className="absolute inset-0 bg-slate-950/30 transition-colors group-hover:bg-slate-950/20" />
+            <div className="absolute inset-0 flex items-center justify-center">
+              <div className="flex h-14 w-14 items-center justify-center rounded-full bg-[#FF8A00] text-white shadow-xl shadow-orange-500/30 transition-transform duration-200 group-hover:scale-110">
+                <Play className="ml-1 h-6 w-6 fill-current" />
+              </div>
+            </div>
+            <div className="absolute bottom-3 left-3 right-3 flex items-center justify-between rounded-xl bg-slate-950/70 px-3 py-2 text-xs font-semibold text-white backdrop-blur-xs">
+              <span className="truncate">{title}</span>
+              <ExternalLink className="h-3.5 w-3.5 shrink-0 opacity-70" />
             </div>
           </div>
-          <div className="absolute bottom-3 left-3 right-3 flex items-center justify-between rounded-xl bg-slate-950/70 px-3 py-2 text-xs font-semibold text-white backdrop-blur-xs">
-            <span className="truncate">{title}</span>
-            <ExternalLink className="h-3.5 w-3.5 shrink-0 opacity-70" />
+          <div className="flex items-center justify-between border-t border-line bg-surface-alt/50 px-3.5 py-2 text-xs">
+            <span className="truncate font-medium text-muted">{title}</span>
+            <a
+              href={watchUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex shrink-0 items-center gap-1 font-bold text-primary hover:underline"
+            >
+              Watch on YouTube
+              <ExternalLink className="h-3 w-3" />
+            </a>
           </div>
-        </div>
+          <noscript>
+            <iframe
+              src={embedUrl}
+              title={title}
+              width="560"
+              height="315"
+              allowFullScreen
+            />
+          </noscript>
+        </>
       )}
     </div>
   )
