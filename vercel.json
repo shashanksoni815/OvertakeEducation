@@ -5,15 +5,7 @@
       "root": "backend",
       "framework": "express",
       "buildCommand": "npm run build",
-      "entrypoint": "src/index.ts",
-      "bindings": [
-        {
-          "type": "service",
-          "service": "frontend",
-          "format": "url",
-          "env": "FRONTEND_URL"
-        }
-      ]
+      "entrypoint": "src/index.ts"
     },
     "frontend": {
       "root": "frontend",
