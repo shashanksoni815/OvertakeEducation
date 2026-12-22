@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "tsx watch src/index.ts",
     "build": "tsc",
+    "build:vercel": "tsc && esbuild src/index.ts --bundle --platform=node --target=node22 --format=cjs --external:node-cron --external:playwright-core --outfile=dist/vercel.cjs",
     "start": "node dist/index.js",
     "seed": "tsx src/seed/contentSeed.ts",
     "seed:content": "tsx src/seed/contentSeed.ts",
@@ -46,6 +47,7 @@
     "@types/node-cron": "^3.0.11",
     "@types/nodemailer": "^8.0.2",
     "@types/supertest": "^7.2.1",
+    "esbuild": "^0.28.2",
     "supertest": "^7.3.2",
     "tsx": "^4.19.2",
     "typescript": "^5.7.2",

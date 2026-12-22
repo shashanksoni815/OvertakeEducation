@@ -4,19 +4,14 @@
     "backend": {
       "root": "backend",
       "framework": "express",
-      "buildCommand": "npm run build",
-      "entrypoint": "src/index.ts"
+      "buildCommand": "npm run build:vercel",
+      "entrypoint": "api/index.js"
     },
     "frontend": {
       "root": "frontend",
       "framework": "express",
-      "buildCommand": "npm run build",
+      "buildCommand": "npm run build:vercel",
       "entrypoint": "server/index.ts",
-      "functions": {
-        "server/index.ts": {
-          "includeFiles": "dist/**"
-        }
-      },
       "bindings": [
         {
           "type": "service",

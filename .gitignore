@@ -7,3 +7,6 @@ backups
 .cache
 playwright-report
 test-results
+frontend/public/assets
+frontend/public/sw.js
+frontend/public/workbox-*.js

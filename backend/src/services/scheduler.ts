@@ -1,4 +1,4 @@
-import cron, { ScheduledTask } from 'node-cron';
+import type { ScheduledTask } from 'node-cron';
 import { Board } from '../models/Board';
 import { ClassLevel } from '../models/ClassLevel';
 import { Subject } from '../models/Subject';
@@ -127,7 +127,8 @@ export async function cleanupUnverifiedAccounts(
 let schedulerJob: ScheduledTask | null = null;
 
 export function startScheduler(): void {
-  if (schedulerJob) return;
+  if (schedulerJob || process.env.VERCEL) return;
+  const cron = require('node-cron') as typeof import('node-cron');
 
   schedulerJob = cron.schedule('* * * * *', async () => {
     try {

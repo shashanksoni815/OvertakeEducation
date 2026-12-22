@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "tsx watch --clear-screen=false --ignore src --ignore dist server/index.ts",
     "build": "tsc -b && npm run build:client && npm run build:server",
+    "build:vercel": "npm run build && node scripts/prepare-vercel.mjs",
     "build:client": "vite build --manifest --outDir dist/client",
     "build:server": "vite build --ssr src/entry-server.tsx --outDir dist/server",
     "start": "tsx server/index.ts --prod",

@@ -15,11 +15,15 @@ import {
   resolveAssetsFromManifest,
   type ViteManifest,
 } from './manifestAssets.ts'
+import { loadGeneratedProdBundle } from './prodBundle.ts'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const ROOT_DIR = path.resolve(__dirname, '..')
 
-dotenv.config({ path: path.join(ROOT_DIR, '.env') })
+const envFilePath = path.join(ROOT_DIR, '.env')
+if (fs.existsSync(envFilePath)) {
+  dotenv.config({ path: envFilePath })
+}
 
 interface CachedPageEntry {
   html: string
@@ -142,13 +146,18 @@ export async function createSsrServer(options: CreateSsrServerOptions = {}): Pro
   app.disable('x-powered-by')
   app.set('trust proxy', parseTrustProxy(process.env.TRUST_PROXY))
 
+  const generatedBundle = isProd && !options.renderOverride ? await loadGeneratedProdBundle() : null
+
   // Load base template early so we can extract exact inline script SHA-256 hash for CSP
-  const templatePath = isProd
-    ? path.join(rootDir, 'dist', 'client', 'index.html')
-    : path.join(rootDir, 'index.html')
-  const rawTemplate = fs.existsSync(templatePath)
-    ? fs.readFileSync(templatePath, 'utf8')
-    : fs.readFileSync(path.join(rootDir, 'index.html'), 'utf8')
+  let rawTemplate = generatedBundle?.indexHtml || ''
+  if (!rawTemplate) {
+    const templatePath = isProd
+      ? path.join(rootDir, 'dist', 'client', 'index.html')
+      : path.join(rootDir, 'index.html')
+    rawTemplate = fs.existsSync(templatePath)
+      ? fs.readFileSync(templatePath, 'utf8')
+      : fs.readFileSync(path.join(rootDir, 'index.html'), 'utf8')
+  }
   const scriptHashes = extractInlineScriptSha256Hashes(rawTemplate)
 
   // Security headers & CSP
@@ -315,15 +324,20 @@ export async function createSsrServer(options: CreateSsrServerOptions = {}): Pro
       }),
     )
 
-    const manifestPath = path.join(clientDistDir, '.vite', 'manifest.json')
-    if (fs.existsSync(manifestPath)) {
-      manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8')) as ViteManifest
-    }
-    const serverEntryPath = path.join(rootDir, 'dist', 'server', 'entry-server.js')
-    if (fs.existsSync(serverEntryPath) && !options.renderOverride) {
-      const { pathToFileURL } = await import('node:url')
-      const mod = await import(/* @vite-ignore */ pathToFileURL(serverEntryPath).href)
-      prodRenderFn = mod.renderPage
+    if (generatedBundle) {
+      manifest = generatedBundle.manifest
+      prodRenderFn = generatedBundle.renderPage
+    } else {
+      const manifestPath = path.join(clientDistDir, '.vite', 'manifest.json')
+      if (fs.existsSync(manifestPath)) {
+        manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8')) as ViteManifest
+      }
+      const serverEntryPath = path.join(rootDir, 'dist', 'server', 'entry-server.js')
+      if (fs.existsSync(serverEntryPath) && !options.renderOverride) {
+        const { pathToFileURL } = await import('node:url')
+        const mod = await import(/* @vite-ignore */ pathToFileURL(serverEntryPath).href)
+        prodRenderFn = mod.renderPage
+      }
     }
   } else {
     // Test mode with static public folder
