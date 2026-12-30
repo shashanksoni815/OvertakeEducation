@@ -99,7 +99,9 @@ export default defineConfig({
   },
   ssr: {
     // Bundle react-helmet-async in SSR so CJS/ESM named exports work reliably
-    noExternal: ['react-helmet-async'],
+    // react-router(-dom) too: its Node "exports" resolve to dist/development/*.js files that
+    // Vercel's file tracing omits, crashing the serverless function at import time.
+    noExternal: ['react-helmet-async', /^react-router(-dom)?(\/.*)?$/],
   },
   test: {
     globals: true,
