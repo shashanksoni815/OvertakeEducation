@@ -326,7 +326,7 @@ export async function resendVerification(req: Request, res: Response): Promise<v
   const genericMsg =
     'If an unverified account exists for that email, we sent a fresh verification link.';
 
-  const user = await User.findOne({ email: email.toLowerCase().trim(), isActive: true });
+  const user = await User.findOne({ email: email.toLowerCase().trim(), isActive: { $ne: false } });
   if (user && !user.isEmailVerified) {
     const rawToken = generateRawToken();
     user.emailVerificationTokenHash = hashOneTimeToken(rawToken);
@@ -346,7 +346,7 @@ export async function forgotPassword(req: Request, res: Response): Promise<void>
   const genericMsg =
     'If an account exists for that email, a password reset link has been sent.';
 
-  const user = await User.findOne({ email: email.toLowerCase().trim(), isActive: true });
+  const user = await User.findOne({ email: email.toLowerCase().trim(), isActive: { $ne: false } });
   if (user) {
     const rawToken = generateRawToken();
     user.passwordResetTokenHash = hashOneTimeToken(rawToken);
@@ -372,7 +372,7 @@ export async function resetPassword(req: Request, res: Response): Promise<void> 
   const user = await User.findOne({
     passwordResetTokenHash: tokenHash,
     passwordResetExpiresAt: { $gte: new Date() },
-    isActive: true,
+    isActive: { $ne: false },
   });
 
   if (!user) {

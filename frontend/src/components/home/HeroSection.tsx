@@ -3,14 +3,11 @@ import { Link } from 'react-router-dom'
 import { BOARDS, ORDERED_CLASS_LEVELS } from '@/data/curriculum'
 import { cn } from '@/lib/cn'
 import { useUiStore } from '@/store/uiStore'
+import { FALLBACK_HOMEPAGE, type HomepageHero } from '@/hooks/useHomepage'
 
-const TRUST_PILLS = [
-  'No Login Required to Read',
-  'CBSE & MP Board Aligned',
-  'Free Forever • Class 6 to 12',
-] as const
+const isExternal = (url: string) => /^https?:\/\//i.test(url)
 
-export function HeroSection() {
+export function HeroSection({ hero = FALLBACK_HOMEPAGE.hero }: { hero?: HomepageHero }) {
   const selectedBoard = useUiStore((s) => s.selectedBoard)
   const setSelectedBoard = useUiStore((s) => s.setSelectedBoard)
   const selectedClass = useUiStore((s) => s.selectedClass)
@@ -33,18 +30,21 @@ export function HeroSection() {
         <div className="lg:col-span-7">
           <span className="inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/15 px-3.5 py-1.5 text-xs font-bold tracking-wide backdrop-blur-sm">
             <Sparkles className="h-3.5 w-3.5 text-amber-300" />
-            100% Free • CBSE &amp; MP Board • Class 6 to 12
+            {hero.badge}
           </span>
 
           <h1 className="mt-5 font-heading text-3xl font-extrabold leading-[1.12] tracking-tight text-white sm:text-5xl lg:text-[3.35rem]">
-            Master Every NCERT Chapter.
-            <span className="mt-1 block text-amber-200">Overtake Your Exams.</span>
+            {hero.titleLine1}
+            {hero.titleLine2 && (
+              <span className="mt-1 block text-amber-200">{hero.titleLine2}</span>
+            )}
           </h1>
 
-          <p className="mt-4 max-w-2xl text-base leading-relaxed text-indigo-50/95 sm:text-lg">
-            Step-by-step NCERT solutions with clear maths formulas, labelled diagrams, and
-            board-focused explanations — zero paywalls, built for Indian students.
-          </p>
+          {hero.subtitle && (
+            <p className="mt-4 max-w-2xl text-base leading-relaxed text-indigo-50/95 sm:text-lg">
+              {hero.subtitle}
+            </p>
+          )}
 
           {/* Board toggle and Class selector chips */}
           <div className="mt-6 space-y-3">
@@ -113,9 +113,7 @@ export function HeroSection() {
           >
             <span className="flex min-w-0 items-center gap-2.5 text-sm font-medium text-slate-500">
               <Search className="h-5 w-5 shrink-0 text-[#4F46E5]" aria-hidden="true" />
-              <span className="truncate">
-                Search e.g. &ldquo;Real Numbers&rdquo;, &ldquo;Class 10 Science&rdquo;, &ldquo;Physics Ch 1&rdquo;...
-              </span>
+              <span className="truncate">{hero.searchPlaceholder}</span>
             </span>
             <span className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-[#FF8A00] px-4 py-2.5 text-xs font-bold text-slate-950 sm:px-5 sm:text-sm">
               Search
@@ -129,19 +127,31 @@ export function HeroSection() {
               to={`/ncert-solutions/class-${selectedClass}`}
               className="inline-flex items-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-bold text-[#3730A3] shadow-lg transition-transform hover:-translate-y-0.5"
             >
-              Start Class {selectedClass} Free
+              {hero.primaryCtaLabel.replace(/\{class\}/g, String(selectedClass))}
               <ArrowRight className="h-4 w-4" />
             </Link>
-            <Link
-              to="/ncert-solutions/class-10/maths/chapter-1-real-numbers/exercise-1-1"
-              className="inline-flex items-center gap-2 rounded-xl border border-white/35 bg-white/10 px-5 py-3 text-sm font-bold text-white backdrop-blur-sm transition-colors hover:bg-white/20"
-            >
-              Class 10 &amp; 12 Board Special
-            </Link>
+            {hero.secondaryCtaLabel && hero.secondaryCtaUrl &&
+              (isExternal(hero.secondaryCtaUrl) ? (
+                <a
+                  href={hero.secondaryCtaUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2 rounded-xl border border-white/35 bg-white/10 px-5 py-3 text-sm font-bold text-white backdrop-blur-sm transition-colors hover:bg-white/20"
+                >
+                  {hero.secondaryCtaLabel}
+                </a>
+              ) : (
+                <Link
+                  to={hero.secondaryCtaUrl}
+                  className="inline-flex items-center gap-2 rounded-xl border border-white/35 bg-white/10 px-5 py-3 text-sm font-bold text-white backdrop-blur-sm transition-colors hover:bg-white/20"
+                >
+                  {hero.secondaryCtaLabel}
+                </Link>
+              ))}
           </div>
 
           <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs font-medium text-indigo-100">
-            {TRUST_PILLS.map((pill) => (
+            {hero.trustPills.map((pill) => (
               <span key={pill} className="inline-flex items-center gap-1.5">
                 <CheckCircle2 className="h-4 w-4 text-emerald-300" />
                 {pill}
@@ -151,6 +161,7 @@ export function HeroSection() {
         </div>
 
         {/* Solution Preview Card Illustration */}
+        {hero.showPreviewCard && (
         <div className="lg:col-span-5">
           <div className="relative mx-auto max-w-md">
             <div className="rounded-3xl border border-white/25 bg-slate-950/35 p-5 shadow-2xl backdrop-blur-md">
@@ -228,6 +239,7 @@ export function HeroSection() {
             </div>
           </div>
         </div>
+        )}
       </div>
     </section>
   )

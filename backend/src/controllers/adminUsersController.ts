@@ -21,7 +21,7 @@ export async function listUsers(req: AuthRequest, res: Response): Promise<void> 
     ];
   }
   if (role) filter.role = role;
-  if (status === 'active') filter.isActive = true;
+  if (status === 'active') filter.isActive = { $ne: false };
   if (status === 'inactive') filter.isActive = false;
 
   const pageNum = Math.max(1, parseInt(page, 10));
@@ -79,7 +79,7 @@ export async function updateUserRole(req: AuthRequest, res: Response): Promise<v
 
   // 3. Guard rail: the last superadmin cannot be demoted
   if (targetUser.role === 'superadmin' && newRole !== 'superadmin') {
-    const superadminCount = await User.countDocuments({ role: 'superadmin', isActive: true });
+    const superadminCount = await User.countDocuments({ role: 'superadmin', isActive: { $ne: false } });
     if (superadminCount <= 1) {
       res.status(400).json({ error: 'Cannot demote the last active superadmin.' });
       return;
@@ -128,7 +128,7 @@ export async function toggleUserActive(req: AuthRequest, res: Response): Promise
 
   // Guard rail: cannot deactivate the last superadmin
   if (!isActive && targetUser.role === 'superadmin') {
-    const activeSuperadmins = await User.countDocuments({ role: 'superadmin', isActive: true });
+    const activeSuperadmins = await User.countDocuments({ role: 'superadmin', isActive: { $ne: false } });
     if (activeSuperadmins <= 1) {
       res.status(400).json({ error: 'Cannot deactivate the last active superadmin.' });
       return;

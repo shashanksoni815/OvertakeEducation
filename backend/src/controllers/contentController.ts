@@ -207,13 +207,12 @@ export async function getChapterDetail(req: Request, res: Response): Promise<voi
     return;
   }
 
-  const exercises = await Exercise.find({ classSlug, subjectSlug, chapterSlug, ...publishedFilter() })
-    .select('-__v')
-    .sort({ order: 1, exerciseNumber: 1 })
-    .lean();
-
-  // Find prev and next chapters in the same subject
-  const [prevChapter, nextChapter, otherChapters] = await Promise.all([
+  // Exercises plus prev/next/other chapters in the same subject, fetched in parallel
+  const [exercises, prevChapter, nextChapter, otherChapters] = await Promise.all([
+    Exercise.find({ classSlug, subjectSlug, chapterSlug, ...publishedFilter() })
+      .select('-__v')
+      .sort({ order: 1, exerciseNumber: 1 })
+      .lean(),
     Chapter.findOne({
       classSlug,
       subjectSlug,
@@ -289,17 +288,27 @@ export async function getExerciseDetail(req: Request, res: Response): Promise<vo
     return;
   }
 
-  // All exercises in this chapter for left sidebar navigation
-  const chapterExercises = await Exercise.find({ classSlug, subjectSlug, chapterSlug, ...publishedFilter() })
-    .select('title slug exerciseNumber order')
-    .sort({ order: 1, exerciseNumber: 1 })
-    .lean();
-
-  // All solutions in this exercise
-  const rawSolutions = await Solution.find({ exerciseId: exercise._id, ...publishedFilter() })
-    .select('-__v -isSample')
-    .sort({ order: 1, questionNumber: 1 })
-    .lean();
+  // Independent lookups run in parallel: sidebar exercises, this exercise's solutions, related chapters
+  const [chapterExercises, rawSolutions, relatedChapters] = await Promise.all([
+    Exercise.find({ classSlug, subjectSlug, chapterSlug, ...publishedFilter() })
+      .select('title slug exerciseNumber order')
+      .sort({ order: 1, exerciseNumber: 1 })
+      .lean(),
+    Solution.find({ exerciseId: exercise._id, ...publishedFilter() })
+      .select('-__v -isSample')
+      .sort({ order: 1, questionNumber: 1 })
+      .lean(),
+    Chapter.find({
+      classSlug,
+      subjectSlug,
+      slug: { $ne: chapterSlug },
+      ...publishedFilter(),
+    })
+      .select('title slug chapterNumber')
+      .sort({ chapterNumber: 1 })
+      .limit(4)
+      .lean(),
+  ]);
 
   const solutions = rawSolutions.map((sol) => ({
     ...sol,
@@ -312,18 +321,6 @@ export async function getExerciseDetail(req: Request, res: Response): Promise<vo
   const currentIdx = chapterExercises.findIndex((ex) => ex.slug === exerciseSlug);
   const prevExercise = currentIdx > 0 ? chapterExercises[currentIdx - 1] : null;
   const nextExercise = currentIdx >= 0 && currentIdx < chapterExercises.length - 1 ? chapterExercises[currentIdx + 1] : null;
-
-  // Related chapters in the same subject
-  const relatedChapters = await Chapter.find({
-    classSlug,
-    subjectSlug,
-    slug: { $ne: chapterSlug },
-    ...publishedFilter(),
-  })
-    .select('title slug chapterNumber')
-    .sort({ chapterNumber: 1 })
-    .limit(4)
-    .lean();
 
   res.set('Cache-Control', 'public, max-age=60');
   res.json({

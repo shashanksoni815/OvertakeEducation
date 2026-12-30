@@ -8,6 +8,10 @@ import { HomepageConfig } from '../models/HomepageConfig';
 import { Chapter } from '../models/Chapter';
 import { Solution } from '../models/Solution';
 import { User } from '../models/User';
+import { Exercise } from '../models/Exercise';
+import { Subject } from '../models/Subject';
+import { ClassLevel } from '../models/ClassLevel';
+import { normalizeHomepage } from '../utils/homepageDefaults';
 import {
   buildNewsletterConfirmTemplate,
   enqueueEmail,
@@ -154,7 +158,7 @@ export async function unsubscribeNewsletter(req: Request, res: Response): Promis
 export async function getPublicSiteConfig(_req: Request, res: Response): Promise<void> {
   const now = new Date();
 
-  const [settings, banners, homepage, counts] = await Promise.all([
+  const [settings, banners, homepageRaw, counts] = await Promise.all([
     SiteSettings.findOne().lean(),
     Banner.find({
       enabled: true,
@@ -167,23 +171,52 @@ export async function getPublicSiteConfig(_req: Request, res: Response): Promise
       .lean(),
     HomepageConfig.findOne().lean(),
     Promise.all([
-      User.countDocuments({ isActive: true }),
+      User.countDocuments({ isActive: { $ne: false } }),
       Solution.countDocuments({ status: 'published', deletedAt: null }),
       Chapter.countDocuments({ status: 'published', deletedAt: null }),
+      Exercise.countDocuments({ status: 'published', deletedAt: null }),
     ]),
   ]);
 
-  const [totalStudents, totalSolutions, totalChapters] = counts;
+  const [totalStudents, totalSolutions, totalChapters, totalExercises] = counts;
+  const homepage = normalizeHomepage(homepageRaw);
 
-  // Compute live stats or fallback to manualStats if configured
-  const stats = homepage?.manualStats?.isManual
+  // Live stats, unless the admin explicitly switched to manual numbers
+  const stats = homepage.manualStats.isManual
     ? homepage.manualStats
     : {
         studentsCount: totalStudents,
         solutionsCount: totalSolutions,
         chaptersCount: totalChapters,
+        exercisesCount: totalExercises,
         isManual: false,
       };
+
+  const published = { status: 'published' as const, deletedAt: null };
+  const [classes, subjectCounts, chapterCounts, exerciseCounts] = await Promise.all([
+    ClassLevel.find(published)
+      .select('level slug label isBoardPriority streamNote order')
+      .sort({ level: 1 })
+      .lean(),
+    Subject.aggregate([{ $match: published }, { $group: { _id: '$classSlug', n: { $sum: 1 } } }]),
+    Chapter.aggregate([{ $match: published }, { $group: { _id: '$classSlug', n: { $sum: 1 } } }]),
+    Exercise.aggregate([{ $match: published }, { $group: { _id: '$classSlug', n: { $sum: 1 } } }]),
+  ]);
+  const countOf = (rows: Array<{ _id: string; n: number }>) =>
+    new Map(rows.map((r) => [String(r._id), Number(r.n) || 0]));
+  const subjectsBy = countOf(subjectCounts);
+  const chaptersBy = countOf(chapterCounts);
+  const exercisesBy = countOf(exerciseCounts);
+  const classSummaries = classes.map((c) => ({
+    level: c.level,
+    slug: c.slug,
+    label: c.label,
+    isBoardPriority: Boolean(c.isBoardPriority),
+    streamNote: c.streamNote || '',
+    subjectsCount: subjectsBy.get(c.slug) ?? 0,
+    chaptersCount: chaptersBy.get(c.slug) ?? 0,
+    exercisesCount: exercisesBy.get(c.slug) ?? 0,
+  }));
 
   res.set('Cache-Control', 'public, max-age=60');
   res.json({
@@ -203,10 +236,20 @@ export async function getPublicSiteConfig(_req: Request, res: Response): Promise
       ogDefaultImage: settings?.ogDefaultImage || undefined,
       banners: banners || [],
       homepage: {
-        sections: homepage?.sections?.filter((s) => s.enabled) || [],
+        // Ordered list incl. disabled entries so the client knows the full layout
+        sections: homepage.sections.map(({ id, enabled, order, title, subtitle }) => ({
+          id,
+          enabled,
+          order,
+          title,
+          subtitle,
+        })),
+        hero: homepage.hero,
+        features: homepage.features.filter((f) => f.enabled),
         stats,
-        faqs: homepage?.faqs?.filter((f) => f.enabled) || [],
-        testimonials: homepage?.testimonials?.filter((t) => t.enabled) || [],
+        faqs: homepage.faqs.filter((f) => f.enabled),
+        testimonials: homepage.testimonials.filter((t) => t.enabled),
+        classes: classSummaries,
       },
     },
   });

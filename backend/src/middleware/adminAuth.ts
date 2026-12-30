@@ -35,7 +35,7 @@ export async function requireAdminAuth(
       return;
     }
 
-    if (!user.isActive) {
+    if (user.isActive === false) {
       res.status(403).json({ error: 'Account has been deactivated. Please contact an administrator.' });
       return;
     }

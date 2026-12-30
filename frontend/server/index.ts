@@ -174,12 +174,12 @@ export async function createSsrServer(options: CreateSsrServerOptions = {}): Pro
     next()
   })
 
-  // Proxy /api and /uploads (development fallback) to backend on :5000
+  // Proxy /api and /uploads (local-disk media fallback) to backend on :5000
   app.use(
     createProxyMiddleware({
       target: apiUrl,
       changeOrigin: true,
-      pathFilter: isProd ? ['/api'] : ['/api', '/uploads'],
+      pathFilter: ['/api', '/uploads'],
       xfwd: true,
     }),
   )

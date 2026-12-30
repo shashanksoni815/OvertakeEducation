@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useRef } from 'react'
+import React, { useCallback, useEffect, useState, useRef } from 'react'
 import { fetchApi } from '@/lib/api'
 import {
   Image as ImageIcon,
@@ -14,14 +14,14 @@ interface MediaItem {
   _id: string
   originalName: string
   publicId: string
-  url: string
+  /** Stored image URL (Cloudinary secure_url or /uploads/... for local disk) */
+  secureUrl: string
   format: string
-  mimeType: string
-  sizeBytes: number
+  bytes: number
   width: number
   height: number
   defaultAlt?: string
-  referencesCount: number
+  referencesCount?: number
   createdAt: string
 }
 
@@ -38,21 +38,29 @@ export const MediaLibraryPage: React.FC = () => {
 
   const fileInputRef = useRef<HTMLInputElement>(null)
 
-  const loadMedia = () => {
+  // Monotonic request id so a slow, stale response never overwrites newer results
+  const requestIdRef = useRef(0)
+
+  const loadMedia = useCallback(() => {
+    const requestId = ++requestIdRef.current
     fetchApi<{ data: MediaItem[] }>(`/api/admin/media?search=${encodeURIComponent(search)}`)
       .then((res) => {
+        if (requestId !== requestIdRef.current) return
         setItems(res.data)
         setLoading(false)
       })
       .catch((err) => {
+        if (requestId !== requestIdRef.current) return
         console.error(err)
         setLoading(false)
       })
-  }
-
-  useEffect(() => {
-    loadMedia()
   }, [search])
+
+  // Debounce search typing to avoid one API request per keystroke
+  useEffect(() => {
+    const timer = setTimeout(loadMedia, 250)
+    return () => clearTimeout(timer)
+  }, [loadMedia])
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
@@ -69,11 +77,13 @@ export const MediaLibraryPage: React.FC = () => {
       formData.append('file', file)
       formData.append('defaultAlt', file.name.replace(/\.[^/.]+$/, ''))
 
-      await fetchApi('/api/admin/media', {
+      const res = await fetchApi<{ data: MediaItem }>('/api/admin/media', {
         method: 'POST',
         body: formData,
       })
 
+      // Show the new image immediately, then refresh the list in the background
+      if (res?.data) setItems((prev) => [res.data, ...prev.filter((m) => m._id !== res.data._id)])
       loadMedia()
       if (fileInputRef.current) fileInputRef.current.value = ''
     } catch (err: any) {
@@ -84,7 +94,7 @@ export const MediaLibraryPage: React.FC = () => {
   }
 
   const handleDelete = async (item: MediaItem) => {
-    if (item.referencesCount > 0) {
+    if ((item.referencesCount ?? 0) > 0) {
       const confirmDelete = window.confirm(
         `Warning: This image is currently referenced in ${item.referencesCount} solution(s). Deleting it will cause broken image links. Are you sure you want to proceed?`
       )
@@ -149,7 +159,7 @@ export const MediaLibraryPage: React.FC = () => {
             type="file"
             ref={fileInputRef}
             onChange={handleFileUpload}
-            accept="image/png,image/jpeg,image/webp,image/svg+xml"
+            accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml"
             className="hidden"
           />
           <button
@@ -208,14 +218,14 @@ export const MediaLibraryPage: React.FC = () => {
               {/* Image Preview Box */}
               <div className="relative aspect-square w-full bg-slate-50 dark:bg-slate-950 flex items-center justify-center p-2">
                 <img
-                  src={item.url}
+                  src={item.secureUrl}
                   alt={item.defaultAlt || item.originalName}
                   className="max-h-full max-w-full rounded-lg object-contain"
                   loading="lazy"
                 />
 
                 {/* Usage pill */}
-                {item.referencesCount > 0 && (
+                {(item.referencesCount ?? 0) > 0 && (
                   <span className="absolute left-2 top-2 rounded-md bg-indigo-600/90 px-1.5 py-0.5 text-[10px] font-bold text-white backdrop-blur-xs">
                     {item.referencesCount} used
                   </span>
@@ -229,12 +239,12 @@ export const MediaLibraryPage: React.FC = () => {
                 </p>
                 <div className="mt-1 flex items-center justify-between text-[11px] text-slate-400">
                   <span>{item.width}×{item.height}</span>
-                  <span>{formatFileSize(item.sizeBytes)}</span>
+                  <span>{formatFileSize(item.bytes ?? 0)}</span>
                 </div>
 
                 <div className="mt-2.5 flex items-center justify-between border-t border-slate-100 pt-2 dark:border-slate-800">
                   <button
-                    onClick={() => copyToClipboard(item.url, item._id)}
+                    onClick={() => copyToClipboard(item.secureUrl, item._id)}
                     className="flex items-center gap-1 text-[11px] font-semibold text-indigo-600 hover:text-indigo-700 dark:text-indigo-400"
                     title="Copy Image URL"
                   >

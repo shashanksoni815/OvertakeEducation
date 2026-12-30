@@ -34,6 +34,7 @@ interface TreeNode {
 export const ContentManagerPage: React.FC = () => {
   const [tree, setTree] = useState<TreeNode[]>([])
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState<string | null>(null)
   const [selectedClass, setSelectedClass] = useState<string>('class-10')
   const [selectedSubject, setSelectedSubject] = useState<string>('maths')
   const [selectedChapter, setSelectedChapter] = useState<string | null>(null)
@@ -41,17 +42,22 @@ export const ContentManagerPage: React.FC = () => {
   useEffect(() => {
     fetchApi<{ data: TreeNode[] }>('/api/admin/tree')
       .then((res) => {
-        setTree(res.data)
+        setTree(Array.isArray(res.data) ? res.data : [])
         setLoading(false)
       })
       .catch((err) => {
         console.error(err)
+        setLoadError(err?.message || 'Failed to load content tree')
         setLoading(false)
       })
   }, [])
 
-  const currentClassNode = tree.find((c) => c.slug === selectedClass)
-  const currentSubjectNode = currentClassNode?.subjects?.find((s) => s.slug === selectedSubject)
+  // Fall back to the first class / subject when the preferred slug doesn't exist
+  const currentClassNode = tree.find((c) => c.slug === selectedClass) || tree[0]
+  const currentSubjectNode =
+    currentClassNode?.subjects?.find((s) => s.slug === selectedSubject) || currentClassNode?.subjects?.[0]
+  const activeClassSlug = currentClassNode?.slug || selectedClass
+  const activeSubjectSlug = currentSubjectNode?.slug || selectedSubject
   const chaptersList = currentSubjectNode?.chapters || []
   const activeChapterNode = chaptersList.find((ch) => ch.slug === selectedChapter) || chaptersList[0]
 
@@ -117,6 +123,10 @@ export const ContentManagerPage: React.FC = () => {
       <div className="flex items-center gap-2 overflow-x-auto pb-2 border-b border-slate-200 dark:border-slate-800">
         {loading ? (
           <span className="text-xs text-slate-400 py-1">Loading syllabus...</span>
+        ) : loadError ? (
+          <span role="alert" className="text-xs text-rose-600 py-1">{loadError}</span>
+        ) : tree.length === 0 ? (
+          <span className="text-xs text-slate-400 py-1">No classes found. Import or create content first.</span>
         ) : (
           tree.map((c) => (
             <button
@@ -128,7 +138,7 @@ export const ContentManagerPage: React.FC = () => {
                 setSelectedChapter(null)
               }}
               className={`rounded-xl px-4 py-2 text-xs font-bold transition-all shrink-0 ${
-                selectedClass === c.slug
+                activeClassSlug === c.slug
                   ? 'bg-indigo-600 text-white shadow-sm'
                   : 'bg-white text-slate-700 hover:bg-slate-100 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800'
               }`}
@@ -150,7 +160,7 @@ export const ContentManagerPage: React.FC = () => {
                 setSelectedChapter(null)
               }}
               className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-all shrink-0 ${
-                selectedSubject === sub.slug
+                activeSubjectSlug === sub.slug
                   ? 'border border-indigo-500 bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300'
                   : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400'
               }`}
@@ -233,12 +243,12 @@ export const ContentManagerPage: React.FC = () => {
                       {activeChapterNode.title}
                     </h2>
                     <p className="mt-1 text-xs text-slate-500">
-                      Path: /ncert-solutions/{selectedClass}/{selectedSubject}/{activeChapterNode.slug}
+                      Path: /ncert-solutions/{activeClassSlug}/{activeSubjectSlug}/{activeChapterNode.slug}
                     </p>
                   </div>
 
                   <a
-                    href={`/ncert-solutions/${selectedClass}/${selectedSubject}/${activeChapterNode.slug}`}
+                    href={`/ncert-solutions/${activeClassSlug}/${activeSubjectSlug}/${activeChapterNode.slug}`}
                     target="_blank"
                     rel="noreferrer"
                     className="flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300"
@@ -272,7 +282,7 @@ export const ContentManagerPage: React.FC = () => {
                           <div className="flex items-center gap-2">
                             {statusBadge(ex.status)}
                             <Link
-                              to={`/admin/editor?classSlug=${selectedClass}&subjectSlug=${selectedSubject}&chapterSlug=${activeChapterNode.slug}&exerciseSlug=${ex.slug}`}
+                              to={`/admin/editor?classSlug=${activeClassSlug}&subjectSlug=${activeSubjectSlug}&chapterSlug=${activeChapterNode.slug}&exerciseSlug=${ex.slug}`}
                               className="rounded-lg bg-indigo-600 px-3 py-1 text-xs font-semibold text-white hover:bg-indigo-700"
                             >
                               Edit Solutions
@@ -287,9 +297,9 @@ export const ContentManagerPage: React.FC = () => {
 
               {/* Google Search Snippet Simulation */}
               <GooglePreviewPanel
-                title={`${activeChapterNode.title} NCERT Solutions Class 10`}
+                title={`${activeChapterNode.title} NCERT Solutions ${currentClassNode?.label || ""}`.trim()}
                 slug={activeChapterNode.slug}
-                fullPath={`/ncert-solutions/${selectedClass}/${selectedSubject}/${activeChapterNode.slug}`}
+                fullPath={`/ncert-solutions/${activeClassSlug}/${activeSubjectSlug}/${activeChapterNode.slug}`}
               />
             </>
           ) : (

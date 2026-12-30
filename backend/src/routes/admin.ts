@@ -56,6 +56,7 @@ import {
 } from '../controllers/adminSiteController';
 import { handleClearCache as clearCacheAlias } from '../controllers/adminSiteController';
 import { regenerateSitemaps } from '../controllers/seoController';
+import { runSchedulerNow } from '../controllers/cronController';
 import {
   listAdminQuizQuestions,
   saveAdminQuizQuestion,
@@ -169,6 +170,7 @@ router.get('/audit', requireRole(['admin', 'superadmin']), listAuditLogs);
 router.post('/cache/clear', requireRole(['admin', 'superadmin']), handleClearCache);
 router.post('/clear-cache', requireRole(['admin', 'superadmin']), clearCacheAlias);
 router.post('/sitemap/regenerate', requireRole(['admin', 'superadmin']), regenerateSitemaps);
+router.post('/scheduler/run', requireRole(['admin', 'superadmin']), runSchedulerNow);
 
 // Quiz Question Bank (Phase 6)
 router.get('/quiz-questions', requireRole(['editor', 'admin', 'superadmin']), listAdminQuizQuestions);

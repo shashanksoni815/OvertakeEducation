@@ -100,6 +100,50 @@ describe('Admin Panel API & Security Tests', () => {
       expect(res.body.data).toHaveProperty('totalUsers');
     });
 
+    it('should return control-center metrics: daily series, pipeline, users and system health', async () => {
+      const res = await request(app)
+        .get('/api/admin/dashboard')
+        .set('Authorization', `Bearer ${editorToken}`);
+      expect(res.status).toBe(200);
+      const d = res.body.data;
+      expect(d.viewsDaily).toHaveLength(14);
+      expect(d.signupsDaily).toHaveLength(30);
+      expect(d.signupsDaily[0]).toEqual({ date: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/), count: expect.any(Number) });
+      expect(d.contentCounts).toHaveProperty('quizQuestions');
+      expect(d.users).toMatchObject({ inactive: expect.any(Number), unverified: expect.any(Number), new7d: expect.any(Number) });
+      expect(Array.isArray(d.upcomingScheduled)).toBe(true);
+      expect(d.system).toMatchObject({
+        database: 'connected',
+        storage: expect.stringMatching(/^(cloudinary|local)$/),
+        email: expect.stringMatching(/^(smtp|console)$/),
+        cacheVersion: expect.any(Number),
+      });
+    });
+
+    it('should return the content tree nested as classes > subjects > chapters > exercises', async () => {
+      const res = await request(app)
+        .get('/api/admin/tree')
+        .set('Authorization', `Bearer ${adminToken}`);
+      expect(res.status).toBe(200);
+      expect(Array.isArray(res.body.data)).toBe(true);
+      for (const cls of res.body.data) {
+        expect(Array.isArray(cls.subjects)).toBe(true);
+        for (const sub of cls.subjects) {
+          expect(String(sub.classLevelId)).toBe(String(cls._id));
+          expect(Array.isArray(sub.chapters)).toBe(true);
+          for (const ch of sub.chapters) {
+            expect(String(ch.subjectId)).toBe(String(sub._id));
+            expect(Array.isArray(ch.exercises)).toBe(true);
+          }
+        }
+      }
+    });
+
+    it('should 404 (not crash or fall through to SSR) for a missing local upload', async () => {
+      const res = await request(app).get('/uploads/does-not-exist.png');
+      expect(res.status).toBe(404);
+    });
+
     it('should forbid editor from accessing user management /api/admin/users', async () => {
       const res = await request(app)
         .get('/api/admin/users')

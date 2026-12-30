@@ -1,3 +1,4 @@
+import './utils/asyncErrors';
 import express, { Express, Request, Response } from 'express';
 import cors from 'cors';
 import dotenv from 'dotenv';
@@ -5,6 +6,7 @@ import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
 import mongoose from 'mongoose';
+import path from 'node:path';
 import { connectDB } from './config/db';
 import apiRouter from './routes/api';
 import authRouter from './routes/auth';
@@ -20,7 +22,8 @@ import {
   subscribeNewsletter,
   unsubscribeNewsletter,
 } from './controllers/publicInteractionController';
-import { startScheduler, stopScheduler } from './services/scheduler';
+import { startScheduler, stopScheduler, runScheduledPublishingIfDue } from './services/scheduler';
+import { runScheduledTasksCron } from './controllers/cronController';
 import { errorHandler } from './middleware/errorHandler';
 import { logger, requestLoggerMiddleware } from './utils/logger';
 
@@ -88,6 +91,29 @@ const interactionLimiter = rateLimit({
   max: 20,
   message: { error: 'Too many requests, please try again in a minute.' },
 });
+
+// Serverless runtimes have no long-lived cron process: publish due scheduled content on
+// incoming public reads (throttled to once a minute per instance). Vercel Cron is the daily backstop.
+if (process.env.VERCEL) {
+  app.use('/api', async (req, _res, next) => {
+    if (req.method === 'GET' && mongoose.connection.readyState === 1) {
+      await runScheduledPublishingIfDue();
+    }
+    next();
+  });
+}
+
+app.get('/api/cron/scheduled-tasks', runScheduledTasksCron);
+
+// Local-disk media fallback (used only when Cloudinary credentials are absent).
+// Files are written by LocalDiskProvider to ../frontend/public/uploads.
+app.use(
+  '/uploads',
+  express.static(path.resolve(process.cwd(), '../frontend/public/uploads'), {
+    maxAge: '7d',
+    fallthrough: false,
+  })
+);
 
 // Routes
 app.use('/api', apiRouter);

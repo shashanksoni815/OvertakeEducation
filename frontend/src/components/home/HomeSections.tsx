@@ -21,18 +21,25 @@ import {
 import { Link } from 'react-router-dom'
 import { SubjectIcon } from '@/components/SubjectIcon'
 import { BOARDS, CLASSES, SUBJECTS, getClassInfo, getSubjectBySlug, type SubjectSlug } from '@/data/curriculum'
-import {
-  FAQS,
-  PLACEHOLDER_STATS,
-  PLACEHOLDER_TESTIMONIALS,
-  POPULAR_CHAPTERS,
-  WHY_OVERTAKE_FEATURES,
-  type WhyFeature,
-} from '@/data/homeContent'
+import type { WhyFeature } from '@/data/homeContent'
 import { useAuthStore } from '@/store/authStore'
 import { useClassDetail, usePopularChapters } from '@/hooks/useContent'
 import { cn } from '@/lib/cn'
+import { fetchApi } from '@/lib/api'
 import { useUiStore } from '@/store/uiStore'
+import {
+  sectionCopy,
+  type HomepageClassSummary,
+  type HomepageFaq,
+  type HomepageFeature,
+  type HomepageSection,
+  type HomepageStats,
+  type HomepageTestimonial,
+} from '@/hooks/useHomepage'
+
+interface SectionProps {
+  section?: HomepageSection
+}
 
 const WHY_ICON_MAP: Record<WhyFeature['iconName'], typeof Sparkles> = {
   free: Sparkles,
@@ -43,7 +50,10 @@ const WHY_ICON_MAP: Record<WhyFeature['iconName'], typeof Sparkles> = {
   verified: ShieldCheck,
 }
 
-export function ClassSelectorSection() {
+export function ClassSelectorSection({
+  section,
+  classes,
+}: SectionProps & { classes?: HomepageClassSummary[] | null }) {
   const [mounted, setMounted] = useState(false)
   const selectedBoard = useUiStore((s) => s.selectedBoard)
   const setSelectedBoard = useUiStore((s) => s.setSelectedBoard)
@@ -56,15 +66,39 @@ export function ClassSelectorSection() {
     setMounted(true)
   }, [])
 
+  const copy = sectionCopy(section, {
+    title: 'Choose Your Class',
+    subtitle:
+      'Pick your board and jump straight into chapter-wise NCERT solutions. Class 10 and Class 12 board preparation are prioritized first.',
+  })
+
+  // Published classes from the admin panel (live counts); static curriculum only if the API is down
+  const baseClasses = classes
+    ? classes.map((c) => {
+        const info = CLASSES.find((x) => x.slug === c.slug)
+        return {
+          level: c.level,
+          slug: c.slug,
+          label: c.label || info?.label || `Class ${c.level}`,
+          isBoardPriority: c.isBoardPriority,
+          streamNote: c.streamNote || info?.streamNote || '',
+          chaptersCount: c.chaptersCount,
+          exercisesCount: c.exercisesCount,
+        }
+      })
+    : CLASSES.map((c) => ({ ...c, chaptersCount: null as number | null, exercisesCount: null as number | null }))
+
   // Personalize sort order only AFTER mount so SSR HTML stays identical for every visitor
   const orderedClasses =
     mounted && isAuthenticated && preferredClass
-      ? [...CLASSES].sort((a, b) => {
+      ? [...baseClasses].sort((a, b) => {
           if (a.level === preferredClass) return -1
           if (b.level === preferredClass) return 1
           return 0
         })
-      : CLASSES
+      : baseClasses
+
+  if (orderedClasses.length === 0) return null
 
   return (
     <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
@@ -74,12 +108,11 @@ export function ClassSelectorSection() {
             Structured by Board &amp; Class
           </p>
           <h2 className="mt-1 font-heading text-2xl font-extrabold text-ink sm:text-3xl">
-            Choose Your Class
+            {copy.title}
           </h2>
-          <p className="mt-2 max-w-2xl text-sm text-muted sm:text-base">
-            Pick your board and jump straight into chapter-wise NCERT solutions. Class 10 and Class 12
-            board preparation are prioritized first.
-          </p>
+          {copy.subtitle && (
+            <p className="mt-2 max-w-2xl text-sm text-muted sm:text-base">{copy.subtitle}</p>
+          )}
         </div>
 
         <div
@@ -143,19 +176,33 @@ export function ClassSelectorSection() {
                 <h3 className="mt-4 font-heading text-lg font-extrabold text-ink">
                   {item.label}
                 </h3>
-                <p className="mt-1 text-xs font-medium text-muted">{item.streamNote}</p>
+                {item.streamNote && (
+                  <p className="mt-1 text-xs font-medium text-muted">{item.streamNote}</p>
+                )}
 
-                <div className="mt-4 flex items-center gap-3 text-xs font-semibold text-muted">
-                  <span>{item.chaptersCount} Chapters</span>
-                  <span aria-hidden="true">•</span>
-                  <span>{item.exercisesCount} Exercises</span>
-                </div>
+                {item.chaptersCount !== null && (
+                  <div className="mt-4 flex items-center gap-3 text-xs font-semibold text-muted">
+                    {item.chaptersCount > 0 ? (
+                      <>
+                        <span>
+                          {item.chaptersCount} {item.chaptersCount === 1 ? 'Chapter' : 'Chapters'}
+                        </span>
+                        <span aria-hidden="true">•</span>
+                        <span>
+                          {item.exercisesCount} {item.exercisesCount === 1 ? 'Exercise' : 'Exercises'}
+                        </span>
+                      </>
+                    ) : (
+                      <span>Chapters coming soon</span>
+                    )}
+                  </div>
+                )}
               </div>
 
               <div className="mt-5 flex items-center justify-between border-t border-line pt-4">
                 <button
                   type="button"
-                  onClick={() => setSelectedClass(item.level)}
+                  onClick={() => setSelectedClass(item.level as typeof selectedClass)}
                   className="text-xs font-semibold text-muted hover:text-ink"
                 >
                   {isSelected ? '✓ Active Class' : 'Set as my class'}
@@ -176,7 +223,7 @@ export function ClassSelectorSection() {
   )
 }
 
-export function SubjectsGridSection() {
+export function SubjectsGridSection({ section }: SectionProps) {
   const selectedClass = useUiStore((s) => s.selectedClass)
   const selectedBoard = useUiStore((s) => s.selectedBoard)
   const { data: classDetail } = useClassDetail(`class-${selectedClass}`)
@@ -184,6 +231,14 @@ export function SubjectsGridSection() {
     classDetail && 'subjects' in classDetail ? classDetail.subjects.map((s) => s.slug) : [],
   )
 
+  const copy = sectionCopy(
+    section,
+    {
+      title: 'Subjects for Class {class}',
+      subtitle: 'Color-coded NCERT textbooks, solved exercises, and concept summaries.',
+    },
+    { class: selectedClass },
+  )
   const classInfo = getClassInfo(selectedClass)
   const subjects = SUBJECTS.filter((sub) =>
     classInfo ? classInfo.subjects.includes(sub.slug) : true,
@@ -198,11 +253,9 @@ export function SubjectsGridSection() {
               All Major Subjects
             </p>
             <h2 className="mt-1 font-heading text-2xl font-extrabold text-ink sm:text-3xl">
-              Subjects for Class {selectedClass}
+              {copy.title}
             </h2>
-            <p className="mt-2 text-sm text-muted sm:text-base">
-              Color-coded NCERT textbooks, solved exercises, and concept summaries.
-            </p>
+            {copy.subtitle && <p className="mt-2 text-sm text-muted sm:text-base">{copy.subtitle}</p>}
           </div>
           <Link
             to={`/ncert-solutions/class-${selectedClass}`}
@@ -276,7 +329,12 @@ export function SubjectsGridSection() {
   )
 }
 
-export function BoardSpecialStripSection() {
+export function BoardSpecialStripSection({ section }: SectionProps) {
+  const copy = sectionCopy(section, {
+    title: 'Class 10 & Class 12 Priority Track',
+    subtitle:
+      'Focused step-by-step NCERT solutions, key derivations, and important board questions for CBSE and MPBSE students.',
+  })
   return (
     <section className="mx-auto max-w-7xl px-4 pt-16 sm:px-6 lg:px-8">
       <div className="hero-gradient relative overflow-hidden rounded-3xl p-6 text-white shadow-xl sm:p-10">
@@ -286,13 +344,12 @@ export function BoardSpecialStripSection() {
               <GraduationCap className="h-4 w-4 text-amber-200" />
               Board Exam Special
             </span>
-            <h2 className="mt-3 font-heading text-2xl font-extrabold sm:text-3xl">
-              Class 10 &amp; Class 12 Priority Track
-            </h2>
-            <p className="mt-2 text-sm leading-relaxed text-indigo-50 sm:text-base">
-              Focused step-by-step NCERT solutions, key derivations, and important board questions
-              for CBSE and MPBSE students.
-            </p>
+            <h2 className="mt-3 font-heading text-2xl font-extrabold sm:text-3xl">{copy.title}</h2>
+            {copy.subtitle && (
+              <p className="mt-2 text-sm leading-relaxed text-indigo-50 sm:text-base">
+                {copy.subtitle}
+              </p>
+            )}
           </div>
           <div className="flex flex-wrap gap-3">
             <Link
@@ -316,9 +373,16 @@ export function BoardSpecialStripSection() {
   )
 }
 
-export function PopularChaptersSection() {
-  const { data: apiChapters } = usePopularChapters()
-  const chaptersList = apiChapters && apiChapters.length > 0 ? apiChapters : null
+export function PopularChaptersSection({ section }: SectionProps) {
+  const { data: apiChapters, isLoading } = usePopularChapters()
+  const copy = sectionCopy(section, {
+    title: 'Popular Chapters',
+    subtitle: 'Jump right into high-weightage Class 10 and Class 12 NCERT chapters.',
+  })
+
+  // Only real, published chapters (featured first, then most viewed) — never placeholder links
+  if (!isLoading && (!apiChapters || apiChapters.length === 0)) return null
+  const chaptersList = apiChapters ?? []
 
   return (
     <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
@@ -327,112 +391,68 @@ export function PopularChaptersSection() {
           Curated Starting Points
         </p>
         <h2 className="mt-1 font-heading text-2xl font-extrabold text-ink sm:text-3xl">
-          Popular Chapters
+          {copy.title}
         </h2>
-        <p className="mt-2 text-sm text-muted sm:text-base">
-          Jump right into high-weightage Class 10 and Class 12 NCERT chapters.
-        </p>
+        {copy.subtitle && <p className="mt-2 text-sm text-muted sm:text-base">{copy.subtitle}</p>}
 
         <div className="mt-8 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {chaptersList ? (
-            chaptersList.map((chapter) => {
-              const subject = getSubjectBySlug(chapter.subjectSlug as SubjectSlug)
-              const href = `/ncert-solutions/${chapter.classSlug}/${chapter.subjectSlug}/${chapter.slug}`
-              return (
-                <Link
-                  key={chapter.slug}
-                  to={href}
-                  className="card-surface group flex flex-col justify-between rounded-2xl p-5 transition-all hover:-translate-y-1 hover:shadow-lg"
-                >
-                  <div>
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="inline-flex items-center gap-1.5 rounded-full bg-surface-alt px-2.5 py-1 text-[11px] font-bold text-ink">
-                        {chapter.classSlug.replace('-', ' ').toUpperCase()}
-                      </span>
-                      {chapter.badge && (
-                        <span className="rounded-full bg-emerald-500/10 px-2.5 py-1 text-[11px] font-bold text-emerald-800 dark:text-emerald-300">
-                          {chapter.badge}
-                        </span>
-                      )}
-                    </div>
-
-                    <div className="mt-4 flex items-start gap-3">
-                      {subject && (
-                        <SubjectIcon subject={subject.slug} color={subject.color} size="md" />
-                      )}
-                      <div>
-                        <p className="text-xs font-semibold text-muted">
-                          Chapter {chapter.chapterNumber} • {subject?.name ?? chapter.subjectSlug}
-                        </p>
-                        <h3 className="mt-0.5 font-heading text-base font-bold text-ink group-hover:text-primary">
-                          {chapter.title}
-                        </h3>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="mt-5 flex items-center justify-between border-t border-line pt-3 text-xs font-semibold text-muted">
-                    <span>Explore NCERT Solutions</span>
-                    <span className="inline-flex items-center gap-1 text-primary">
-                      Explore <ArrowRight className="h-3.5 w-3.5" />
+          {chaptersList.map((chapter) => {
+            const subject = getSubjectBySlug(chapter.subjectSlug as SubjectSlug)
+            const href = `/ncert-solutions/${chapter.classSlug}/${chapter.subjectSlug}/${chapter.slug}`
+            return (
+              <Link
+                key={`${chapter.classSlug}/${chapter.subjectSlug}/${chapter.slug}`}
+                to={href}
+                className="card-surface group flex flex-col justify-between rounded-2xl p-5 transition-all hover:-translate-y-1 hover:shadow-lg"
+              >
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-surface-alt px-2.5 py-1 text-[11px] font-bold text-ink">
+                      {chapter.classSlug.replace('-', ' ').toUpperCase()}
                     </span>
-                  </div>
-                </Link>
-              )
-            })
-          ) : (
-            POPULAR_CHAPTERS.map((chapter) => {
-              const subject = getSubjectBySlug(chapter.subject)
-              return (
-                <Link
-                  key={chapter.id}
-                  to={chapter.href}
-                  className="card-surface group flex flex-col justify-between rounded-2xl p-5 transition-all hover:-translate-y-1 hover:shadow-lg"
-                >
-                  <div>
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="inline-flex items-center gap-1.5 rounded-full bg-surface-alt px-2.5 py-1 text-[11px] font-bold text-ink">
-                        {chapter.board === 'cbse' ? 'CBSE' : 'MP Board'} • Class {chapter.classLevel}
-                      </span>
+                    {chapter.badge && (
                       <span className="rounded-full bg-emerald-500/10 px-2.5 py-1 text-[11px] font-bold text-emerald-800 dark:text-emerald-300">
                         {chapter.badge}
                       </span>
-                    </div>
-
-                    <div className="mt-4 flex items-start gap-3">
-                      {subject && (
-                        <SubjectIcon subject={subject.slug} color={subject.color} size="md" />
-                      )}
-                      <div>
-                        <p className="text-xs font-semibold text-muted">
-                          Chapter {chapter.chapterNumber} • {subject?.name ?? chapter.subject}
-                        </p>
-                        <h3 className="mt-0.5 font-heading text-base font-bold text-ink group-hover:text-primary">
-                          {chapter.title}
-                        </h3>
-                      </div>
-                    </div>
+                    )}
                   </div>
 
-                  <div className="mt-5 flex items-center justify-between border-t border-line pt-3 text-xs font-semibold text-muted">
-                    <span>
-                      {chapter.exercisesCount} Exercises • {chapter.questionsCount} Questions
-                    </span>
-                    <span className="inline-flex items-center gap-1 text-primary">
-                      Explore <ArrowRight className="h-3.5 w-3.5" />
-                    </span>
+                  <div className="mt-4 flex items-start gap-3">
+                    {subject && (
+                      <SubjectIcon subject={subject.slug} color={subject.color} size="md" />
+                    )}
+                    <div>
+                      <p className="text-xs font-semibold text-muted">
+                        Chapter {chapter.chapterNumber} • {subject?.name ?? chapter.subjectSlug}
+                      </p>
+                      <h3 className="mt-0.5 font-heading text-base font-bold text-ink group-hover:text-primary">
+                        {chapter.title}
+                      </h3>
+                    </div>
                   </div>
-                </Link>
-              )
-            })
-          )}
+                </div>
+
+                <div className="mt-5 flex items-center justify-between border-t border-line pt-3 text-xs font-semibold text-muted">
+                  <span>Explore NCERT Solutions</span>
+                  <span className="inline-flex items-center gap-1 text-primary">
+                    Explore <ArrowRight className="h-3.5 w-3.5" />
+                  </span>
+                </div>
+              </Link>
+            )
+          })}
         </div>
       </div>
     </section>
   )
 }
 
-export function WhyOvertakeSection() {
+export function WhyOvertakeSection({
+  section,
+  features,
+}: SectionProps & { features: HomepageFeature[] }) {
+  const copy = sectionCopy(section, { title: 'Built for Focused, Distraction-Free NCERT Prep' })
+  if (features.length === 0) return null
   return (
     <section className="border-t border-line bg-surface-alt/50 py-16">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
@@ -441,15 +461,18 @@ export function WhyOvertakeSection() {
             Why Overtake Education
           </p>
           <h2 className="mt-1 font-heading text-2xl font-extrabold text-ink sm:text-3xl">
-            Built for Focused, Distraction-Free NCERT Prep
+            {copy.title}
           </h2>
+          {copy.subtitle && (
+            <p className="mx-auto mt-2 max-w-2xl text-sm text-muted sm:text-base">{copy.subtitle}</p>
+          )}
         </div>
 
         <div className="mt-10 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {WHY_OVERTAKE_FEATURES.map((feat) => {
-            const Icon = WHY_ICON_MAP[feat.iconName]
+          {features.map((feat, idx) => {
+            const Icon = WHY_ICON_MAP[feat.iconName] ?? Sparkles
             return (
-              <div key={feat.id} className="card-surface rounded-2xl p-6">
+              <div key={`${idx}-${feat.title}`} className="card-surface rounded-2xl p-6">
                 <span
                   className="inline-flex h-11 w-11 items-center justify-center rounded-xl"
                   style={{
@@ -479,7 +502,8 @@ interface StatCounterProps {
 function StatCounter({ target, suffix, label }: StatCounterProps) {
   const ref = useRef<HTMLDivElement>(null)
   const [inView, setInView] = useState(false)
-  const [count, setCount] = useState(0)
+  // Start at the real value so SSR / no-JS output shows true numbers; animate once in view
+  const [count, setCount] = useState(target)
 
   useEffect(() => {
     const el = ref.current
@@ -530,7 +554,22 @@ function StatCounter({ target, suffix, label }: StatCounterProps) {
   )
 }
 
-export function StatsCountersSection() {
+export function StatsCountersSection({
+  section,
+  stats,
+}: SectionProps & { stats: HomepageStats | null }) {
+  const copy = sectionCopy(section, { title: 'Built to Democratize Free Quality Education' })
+  if (!stats) return null
+
+  const tiles = [
+    { id: 'students', target: stats.studentsCount, label: 'Registered Students' },
+    { id: 'chapters', target: stats.chaptersCount, label: 'NCERT Chapters Published' },
+    { id: 'exercises', target: stats.exercisesCount, label: 'Exercises Solved' },
+    { id: 'solutions', target: stats.solutionsCount, label: 'Step-by-Step Solutions' },
+  ].filter((t) => t.target > 0)
+
+  if (tiles.length === 0) return null
+
   return (
     <section className="border-b border-line bg-surface-alt/50 pb-16">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
@@ -540,22 +579,20 @@ export function StatsCountersSection() {
               Platform Scope
             </p>
             <h2 className="mt-1 font-heading text-2xl font-extrabold text-ink sm:text-3xl">
-              Built to Democratize Free Quality Education
+              {copy.title}
             </h2>
+            {copy.subtitle && <p className="mt-2 text-sm text-muted sm:text-base">{copy.subtitle}</p>}
           </div>
-          <span className="rounded-full border border-line bg-surface px-3 py-1 text-[11px] font-semibold text-muted">
-            Placeholder Preview Metrics
-          </span>
         </div>
 
-        <div className="mt-8 grid grid-cols-2 gap-4 lg:grid-cols-4">
-          {PLACEHOLDER_STATS.map((stat) => (
-            <StatCounter
-              key={stat.id}
-              target={stat.target}
-              suffix={stat.suffix}
-              label={stat.label}
-            />
+        <div
+          className={cn(
+            'mt-8 grid grid-cols-2 gap-4',
+            tiles.length >= 4 ? 'lg:grid-cols-4' : tiles.length === 3 ? 'lg:grid-cols-3' : '',
+          )}
+        >
+          {tiles.map((stat) => (
+            <StatCounter key={stat.id} target={stat.target} suffix="" label={stat.label} />
           ))}
         </div>
       </div>
@@ -563,94 +600,105 @@ export function StatsCountersSection() {
   )
 }
 
-export function TestimonialsCarouselSection() {
+export function TestimonialsCarouselSection({
+  section,
+  testimonials,
+}: SectionProps & { testimonials: HomepageTestimonial[] }) {
   const [activeSlide, setActiveSlide] = useState(0)
-  const currentTestimonial = PLACEHOLDER_TESTIMONIALS[activeSlide]
+  const copy = sectionCopy(section, {
+    title: 'What Students Say',
+    subtitle: 'Real feedback from learners using Overtake Education for NCERT revision.',
+  })
+  // No admin-approved testimonials yet: hide the section instead of showing fake quotes
+  if (testimonials.length === 0) return null
+  const count = testimonials.length
+  const current = testimonials[Math.min(activeSlide, count - 1)]
 
   return (
     <section className="mx-auto max-w-7xl px-4 pt-16 sm:px-6 lg:px-8">
       <div className="grid grid-cols-1 gap-10 lg:grid-cols-12">
         <div className="lg:col-span-5">
-          <div className="flex items-center gap-2">
-            <p className="text-xs font-bold uppercase tracking-wider text-primary">
-              Learner Experience
-            </p>
-            <span className="rounded-full border border-line bg-surface-alt px-2 py-0.5 text-[10px] font-semibold text-muted">
-              Placeholder
-            </span>
-          </div>
-          <h2 className="mt-1 font-heading text-2xl font-extrabold text-ink sm:text-3xl">
-            Designed Around How Students Revise
-          </h2>
-          <p className="mt-3 text-sm leading-relaxed text-muted">
-            Class 6–12 • CBSE &amp; MP Board. Sample learner perspectives illustrating our focus on
-            clear, clutter-free NCERT explanations.
+          <p className="text-xs font-bold uppercase tracking-wider text-primary">
+            Learner Experience
           </p>
+          <h2 className="mt-1 font-heading text-2xl font-extrabold text-ink sm:text-3xl">
+            {copy.title}
+          </h2>
+          {copy.subtitle && <p className="mt-3 text-sm leading-relaxed text-muted">{copy.subtitle}</p>}
 
-          <div className="mt-6 flex items-center gap-3">
-            <button
-              type="button"
-              aria-label="Previous feedback card"
-              onClick={() =>
-                setActiveSlide(
-                  (prev) =>
-                    (prev - 1 + PLACEHOLDER_TESTIMONIALS.length) %
-                    PLACEHOLDER_TESTIMONIALS.length,
-                )
-              }
-              className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-line bg-surface text-ink transition-colors hover:bg-surface-alt"
-            >
-              <ChevronLeft className="h-5 w-5" />
-            </button>
-            <button
-              type="button"
-              aria-label="Next feedback card"
-              onClick={() =>
-                setActiveSlide((prev) => (prev + 1) % PLACEHOLDER_TESTIMONIALS.length)
-              }
-              className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-line bg-surface text-ink transition-colors hover:bg-surface-alt"
-            >
-              <ChevronRight className="h-5 w-5" />
-            </button>
-            <div className="ml-2 flex items-center gap-1.5">
-              {PLACEHOLDER_TESTIMONIALS.map((item, idx) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  aria-label={`View sample card ${idx + 1}`}
-                  onClick={() => setActiveSlide(idx)}
-                  className={cn(
-                    'h-2 rounded-full transition-all',
-                    idx === activeSlide ? 'w-6 bg-primary' : 'w-2 bg-line',
-                  )}
-                />
-              ))}
+          {count > 1 && (
+            <div className="mt-6 flex items-center gap-3">
+              <button
+                type="button"
+                aria-label="Previous testimonial"
+                onClick={() => setActiveSlide((prev) => (prev - 1 + count) % count)}
+                className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-line bg-surface text-ink transition-colors hover:bg-surface-alt"
+              >
+                <ChevronLeft className="h-5 w-5" />
+              </button>
+              <button
+                type="button"
+                aria-label="Next testimonial"
+                onClick={() => setActiveSlide((prev) => (prev + 1) % count)}
+                className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-line bg-surface text-ink transition-colors hover:bg-surface-alt"
+              >
+                <ChevronRight className="h-5 w-5" />
+              </button>
+              <div className="ml-2 flex items-center gap-1.5">
+                {testimonials.map((item, idx) => (
+                  <button
+                    key={`${idx}-${item.name}`}
+                    type="button"
+                    aria-label={`View testimonial ${idx + 1}`}
+                    aria-current={idx === activeSlide}
+                    onClick={() => setActiveSlide(idx)}
+                    className={cn(
+                      'h-2 rounded-full transition-all',
+                      idx === activeSlide ? 'w-6 bg-primary' : 'w-2 bg-line',
+                    )}
+                  />
+                ))}
+              </div>
             </div>
-          </div>
+          )}
         </div>
 
         <div className="lg:col-span-7">
-          {currentTestimonial && (
-            <div
-              key={currentTestimonial.id}
-              className="card-surface rounded-3xl p-6 transition-opacity duration-200 sm:p-8"
-            >
+          {current && (
+            <figure className="card-surface rounded-3xl p-6 transition-opacity duration-200 sm:p-8">
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h3 className="font-heading text-lg font-bold text-ink">
-                    {currentTestimonial.label}
-                  </h3>
-                  <p className="text-xs text-muted">{currentTestimonial.boardTag}</p>
-                </div>
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-3 py-1 text-xs font-bold text-emerald-800 dark:text-emerald-300">
-                  <Award className="h-3.5 w-3.5" />
-                  Sample Preview
-                </span>
+                <figcaption className="flex items-center gap-3">
+                  {current.avatarUrl ? (
+                    <img
+                      src={current.avatarUrl}
+                      alt=""
+                      className="h-11 w-11 rounded-full object-cover"
+                      loading="lazy"
+                    />
+                  ) : (
+                    <span className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-primary-light font-heading text-base font-extrabold text-primary">
+                      {current.name.charAt(0).toUpperCase()}
+                    </span>
+                  )}
+                  <span>
+                    <span className="block font-heading text-lg font-bold text-ink">{current.name}</span>
+                    <span className="block text-xs text-muted">{current.role}</span>
+                  </span>
+                </figcaption>
+                {current.rating ? (
+                  <span
+                    className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-3 py-1 text-xs font-bold text-emerald-800 dark:text-emerald-300"
+                    aria-label={`Rated ${current.rating} out of 5`}
+                  >
+                    <Award className="h-3.5 w-3.5" />
+                    {current.rating}/5
+                  </span>
+                ) : null}
               </div>
               <blockquote className="mt-5 text-base leading-relaxed text-ink">
-                &ldquo;{currentTestimonial.quote}&rdquo;
+                &ldquo;{current.quote}&rdquo;
               </blockquote>
-            </div>
+            </figure>
           )}
         </div>
       </div>
@@ -658,20 +706,23 @@ export function TestimonialsCarouselSection() {
   )
 }
 
-export function FaqAccordionSection() {
+export function FaqAccordionSection({ section, faqs }: SectionProps & { faqs: HomepageFaq[] }) {
+  const copy = sectionCopy(section, { title: 'Frequently Asked Questions' })
+  if (faqs.length === 0) return null
   return (
     <section className="mx-auto max-w-7xl px-4 pt-20 sm:px-6 lg:px-8">
       <div className="text-center">
         <p className="text-xs font-bold uppercase tracking-wider text-primary">Got Questions?</p>
         <h2 className="mt-1 font-heading text-2xl font-extrabold text-ink sm:text-3xl">
-          Frequently Asked Questions
+          {copy.title}
         </h2>
+        {copy.subtitle && <p className="mt-2 text-sm text-muted sm:text-base">{copy.subtitle}</p>}
       </div>
 
       <div className="mx-auto mt-8 max-w-3xl space-y-3">
-        {FAQS.map((faq, idx) => (
+        {faqs.map((faq, idx) => (
           <details
-            key={faq.id}
+            key={`${idx}-${faq.question}`}
             open={idx === 0}
             className="card-surface group overflow-hidden rounded-2xl"
           >
@@ -689,19 +740,37 @@ export function FaqAccordionSection() {
   )
 }
 
-export function NewsletterCtaSection() {
+export function NewsletterCtaSection({ section }: SectionProps) {
   const [email, setEmail] = useState('')
-  const [status, setStatus] = useState<'idle' | 'success' | 'error'>('idle')
+  const [status, setStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle')
+  const [message, setMessage] = useState('')
+  const copy = sectionCopy(section, {
+    title: 'Get Free NCERT Revision Notes & Chapter Alerts',
+    subtitle:
+      'New Class 10 & Class 12 chapter releases, formula sheets, and exam prep guides delivered cleanly to your inbox.',
+  })
 
-  const handleNewsletter = (event: FormEvent<HTMLFormElement>) => {
+  const handleNewsletter = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    const valid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
-    if (!valid) {
+    const value = email.trim()
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) {
       setStatus('error')
+      setMessage('Please enter a valid email address.')
       return
     }
-    setStatus('success')
-    setEmail('')
+    try {
+      setStatus('loading')
+      const res = await fetchApi<{ message?: string }>('/api/newsletter', {
+        method: 'POST',
+        body: JSON.stringify({ email: value, source: 'homepage' }),
+      })
+      setStatus('success')
+      setMessage(res?.message || 'Check your inbox to confirm your subscription.')
+      setEmail('')
+    } catch (err) {
+      setStatus('error')
+      setMessage(err instanceof Error ? err.message : 'Could not subscribe right now. Please try again.')
+    }
   }
 
   return (
@@ -713,12 +782,9 @@ export function NewsletterCtaSection() {
             Board Exam Updates
           </span>
           <h2 className="mt-3 font-heading text-2xl font-extrabold text-ink sm:text-3xl">
-            Get Free NCERT Revision Notes &amp; Chapter Alerts
+            {copy.title}
           </h2>
-          <p className="mt-2 text-sm text-muted sm:text-base">
-            New Class 10 &amp; Class 12 chapter releases, formula sheets, and exam prep guides
-            delivered cleanly to your inbox.
-          </p>
+          {copy.subtitle && <p className="mt-2 text-sm text-muted sm:text-base">{copy.subtitle}</p>}
 
           <form
             onSubmit={handleNewsletter}
@@ -739,7 +805,7 @@ export function NewsletterCtaSection() {
                 value={email}
                 onChange={(e) => {
                   setEmail(e.target.value)
-                  if (status !== 'idle') setStatus('idle')
+                  if (status === 'error' || status === 'success') setStatus('idle')
                 }}
                 placeholder="Enter your email address"
                 className="w-full rounded-xl border border-line bg-surface py-3 pl-10 pr-4 text-sm text-ink placeholder:text-muted focus:border-primary focus:outline-none"
@@ -747,23 +813,24 @@ export function NewsletterCtaSection() {
             </div>
             <button
               type="submit"
-              className="rounded-xl bg-[#FF8A00] px-6 py-3 text-sm font-bold text-slate-950 shadow-sm transition-colors hover:bg-[#e67c00]"
+              disabled={status === 'loading'}
+              className="rounded-xl bg-[#FF8A00] px-6 py-3 text-sm font-bold text-slate-950 shadow-sm transition-colors hover:bg-[#e67c00] disabled:opacity-60"
             >
-              Subscribe Free
+              {status === 'loading' ? 'Subscribing…' : 'Subscribe Free'}
             </button>
           </form>
 
-          {status === 'success' && (
-            <p className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-800 dark:text-emerald-300">
-              <CheckCircle2 className="h-4 w-4" />
-              Subscribed! (UI preview — backend mailing connects in a later phase.)
-            </p>
-          )}
-          {status === 'error' && (
-            <p className="mt-3 text-xs font-semibold text-rose-500">
-              Please enter a valid email address.
-            </p>
-          )}
+          <div aria-live="polite">
+            {status === 'success' && (
+              <p className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-800 dark:text-emerald-300">
+                <CheckCircle2 className="h-4 w-4" />
+                {message}
+              </p>
+            )}
+            {status === 'error' && (
+              <p className="mt-3 text-xs font-semibold text-rose-600 dark:text-rose-400">{message}</p>
+            )}
+          </div>
           <p className="mt-4 inline-flex items-center gap-1.5 text-xs text-muted">
             <BookOpenCheck className="h-3.5 w-3.5 text-primary" />
             Zero spam. Unsubscribe anytime.
@@ -771,21 +838,5 @@ export function NewsletterCtaSection() {
         </div>
       </div>
     </section>
-  )
-}
-
-export default function HomeBelowFold() {
-  return (
-    <>
-      <ClassSelectorSection />
-      <SubjectsGridSection />
-      <BoardSpecialStripSection />
-      <PopularChaptersSection />
-      <WhyOvertakeSection />
-      <StatsCountersSection />
-      <TestimonialsCarouselSection />
-      <FaqAccordionSection />
-      <NewsletterCtaSection />
-    </>
   )
 }

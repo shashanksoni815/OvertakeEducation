@@ -42,7 +42,7 @@ export async function authenticate(
       .select('isActive accountStatus tokenVersion')
       .lean();
 
-    if (!user || !user.isActive) {
+    if (!user || user.isActive === false) {
       res.status(401).json({ error: 'Session is no longer active' });
       return;
     }

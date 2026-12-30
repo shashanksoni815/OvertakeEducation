@@ -1,10 +1,18 @@
-import { lazy, Suspense, useEffect, useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { Fragment, lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
 import { HeroSection } from '@/components/home/HeroSection'
 import { ExamCountdownSection } from '@/components/home/ExamCountdownSection'
-import HomeBelowFold from '@/components/home/HomeSections'
+import {
+  BoardSpecialStripSection,
+  ClassSelectorSection,
+  FaqAccordionSection,
+  NewsletterCtaSection,
+  PopularChaptersSection,
+  StatsCountersSection,
+  SubjectsGridSection,
+  TestimonialsCarouselSection,
+  WhyOvertakeSection,
+} from '@/components/home/HomeSections'
 import { SEO } from '@/components/SEO'
-import { fetchApi } from '@/lib/api'
 import {
   SEO_TEMPLATES,
   buildOrganizationSchema,
@@ -12,6 +20,12 @@ import {
   getSiteUrl,
 } from '@/lib/seo'
 import { useAuthStore } from '@/store/authStore'
+import {
+  useHomepage,
+  usePublicSiteConfig,
+  type HomepageSection,
+  type HomepageSectionId,
+} from '@/hooks/useHomepage'
 
 const QuestionOfTheDayCard = lazy(() => import('@/components/quiz/QuestionOfTheDayCard'))
 const ContinueLearningStrip = lazy(() =>
@@ -19,11 +33,6 @@ const ContinueLearningStrip = lazy(() =>
     default: m.ContinueLearningStrip,
   })),
 )
-
-interface SitePublicMeta {
-  sameAs?: string[]
-  ogDefaultImage?: string
-}
 
 export function HomePage() {
   const [mounted, setMounted] = useState(false)
@@ -34,14 +43,8 @@ export function HomePage() {
     setMounted(true)
   }, [])
 
-  const { data: siteConfig } = useQuery({
-    queryKey: ['public-site-config'],
-    queryFn: async () => {
-      const res = await fetchApi<{ data: SitePublicMeta }>('/api/content/site')
-      return res.data
-    },
-    staleTime: 5 * 60 * 1000,
-  })
+  const { data: siteConfig } = usePublicSiteConfig()
+  const homepage = useHomepage()
 
   const siteUrl = getSiteUrl()
   const { title, description } = SEO_TEMPLATES.home()
@@ -53,6 +56,45 @@ export function HomePage() {
   const preferredClass = mounted && isAuthenticated ? user?.preferredClass : undefined
   const preferredBoard = mounted && isAuthenticated ? user?.preferredBoard : undefined
 
+  // Each admin-orderable section id maps to its renderer
+  const renderers: Record<HomepageSectionId, (section: HomepageSection) => ReactNode> = {
+    hero: () => <HeroSection hero={homepage.hero} />,
+    continue: () =>
+      mounted ? (
+        <Suspense fallback={null}>
+          <ContinueLearningStrip />
+        </Suspense>
+      ) : null,
+    qotd: () =>
+      mounted ? (
+        <div className="mx-auto max-w-7xl px-4 pt-10 sm:px-6 lg:px-8">
+          <Suspense fallback={null}>
+            <QuestionOfTheDayCard
+              classSlug={preferredClass ? `class-${preferredClass}` : undefined}
+            />
+          </Suspense>
+        </div>
+      ) : null,
+    examCountdown: () => (
+      <ExamCountdownSection classLevel={preferredClass} board={preferredBoard} />
+    ),
+    classes: (s) => <ClassSelectorSection section={s} classes={homepage.classes} />,
+    subjects: (s) => <SubjectsGridSection section={s} />,
+    boardSpecial: (s) => <BoardSpecialStripSection section={s} />,
+    popular: (s) => <PopularChaptersSection section={s} />,
+    why: (s) => <WhyOvertakeSection section={s} features={homepage.features} />,
+    stats: (s) => <StatsCountersSection section={s} stats={homepage.stats} />,
+    testimonials: (s) => (
+      <TestimonialsCarouselSection section={s} testimonials={homepage.testimonials} />
+    ),
+    faqs: (s) => <FaqAccordionSection section={s} faqs={homepage.faqs} />,
+    newsletter: (s) => <NewsletterCtaSection section={s} />,
+  }
+
+  const visibleSections = [...homepage.sections]
+    .filter((s) => s.enabled && s.id in renderers)
+    .sort((a, b) => a.order - b.order)
+
   return (
     <>
       <SEO
@@ -63,23 +105,9 @@ export function HomePage() {
         jsonLd={schemas}
       />
 
-      <HeroSection />
-      {mounted && (
-        <Suspense fallback={null}>
-          <ContinueLearningStrip />
-        </Suspense>
-      )}
-      {mounted && (
-        <div className="mx-auto max-w-7xl px-4 pt-10 sm:px-6 lg:px-8">
-          <Suspense fallback={null}>
-            <QuestionOfTheDayCard
-              classSlug={preferredClass ? `class-${preferredClass}` : undefined}
-            />
-          </Suspense>
-        </div>
-      )}
-      <ExamCountdownSection classLevel={preferredClass} board={preferredBoard} />
-      <HomeBelowFold />
+      {visibleSections.map((section) => (
+        <Fragment key={section.id}>{renderers[section.id](section)}</Fragment>
+      ))}
     </>
   )
 }

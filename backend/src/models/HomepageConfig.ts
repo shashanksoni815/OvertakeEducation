@@ -24,15 +24,43 @@ export interface IHomepageFAQ {
   enabled: boolean;
 }
 
+export interface IHomepageHero {
+  badge?: string;
+  titleLine1?: string;
+  titleLine2?: string;
+  subtitle?: string;
+  searchPlaceholder?: string;
+  primaryCtaLabel?: string;
+  secondaryCtaLabel?: string;
+  secondaryCtaUrl?: string;
+  trustPills?: string[];
+  showPreviewCard?: boolean;
+}
+
+export interface IHomepageFeature {
+  title: string;
+  description: string;
+  iconName: string;
+  color: string;
+  enabled: boolean;
+}
+
 export interface IHomepageConfig extends Document {
   sections: IHomepageSectionConfig[];
+  hero?: IHomepageHero;
+  features: IHomepageFeature[];
+  /** True once an admin has saved the features list (so an emptied list stays empty). */
+  featuresCustomized?: boolean;
   manualStats: {
     studentsCount: number;
     solutionsCount: number;
     chaptersCount: number;
+    exercisesCount: number;
     isManual: boolean;
   };
   faqs: IHomepageFAQ[];
+  /** True once an admin has saved the FAQ list (so an emptied list stays empty). */
+  faqsCustomized?: boolean;
   testimonials: IHomepageTestimonial[];
   createdAt: Date;
   updatedAt: Date;
@@ -50,10 +78,34 @@ const homepageConfigSchema = new Schema<IHomepageConfig>(
         subtitle: { type: String },
       },
     ],
+    hero: {
+      badge: { type: String },
+      titleLine1: { type: String },
+      titleLine2: { type: String },
+      subtitle: { type: String },
+      searchPlaceholder: { type: String },
+      primaryCtaLabel: { type: String },
+      secondaryCtaLabel: { type: String },
+      secondaryCtaUrl: { type: String },
+      trustPills: [{ type: String }],
+      showPreviewCard: { type: Boolean },
+    },
+    features: [
+      {
+        title: { type: String, required: true },
+        description: { type: String, default: '' },
+        iconName: { type: String, default: 'free' },
+        color: { type: String, default: '#4F46E5' },
+        enabled: { type: Boolean, default: true },
+      },
+    ],
+    featuresCustomized: { type: Boolean, default: false },
+    faqsCustomized: { type: Boolean, default: false },
     manualStats: {
       studentsCount: { type: Number, default: 0 },
       solutionsCount: { type: Number, default: 0 },
       chaptersCount: { type: Number, default: 0 },
+      exercisesCount: { type: Number, default: 0 },
       isManual: { type: Boolean, default: false },
     },
     faqs: [

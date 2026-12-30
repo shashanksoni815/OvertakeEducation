@@ -124,6 +124,39 @@ export async function cleanupUnverifiedAccounts(
   return removed;
 }
 
+// ------------------------------------------------------------------
+// On-demand publishing for serverless runtimes (no long-lived cron process).
+// Throttled per instance; concurrent callers share one in-flight run.
+// ------------------------------------------------------------------
+let lastOnDemandRunAt = 0;
+let onDemandInFlight: Promise<number> | null = null;
+
+export async function runScheduledPublishingIfDue(minIntervalMs = 60_000): Promise<number> {
+  if (onDemandInFlight) return onDemandInFlight;
+  if (Date.now() - lastOnDemandRunAt < minIntervalMs) return 0;
+  lastOnDemandRunAt = Date.now();
+  onDemandInFlight = checkScheduledPublishing()
+    .catch((err) => {
+      console.error('On-demand scheduled publishing failed:', err);
+      return 0;
+    })
+    .finally(() => {
+      onDemandInFlight = null;
+    });
+  return onDemandInFlight;
+}
+
+export function resetOnDemandSchedulerForTests(): void {
+  lastOnDemandRunAt = 0;
+  onDemandInFlight = null;
+}
+
+export type SchedulerMode = 'running' | 'on-demand';
+
+export function getSchedulerMode(): SchedulerMode {
+  return process.env.VERCEL ? 'on-demand' : 'running';
+}
+
 let schedulerJob: ScheduledTask | null = null;
 
 export function startScheduler(): void {

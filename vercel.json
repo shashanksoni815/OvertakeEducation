@@ -35,5 +35,11 @@
         "service": "frontend"
       }
     }
+  ],
+  "crons": [
+    {
+      "path": "/api/cron/scheduled-tasks",
+      "schedule": "0 3 * * *"
+    }
   ]
 }

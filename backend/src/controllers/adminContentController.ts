@@ -22,14 +22,35 @@ export async function getAdminTree(_req: AuthRequest, res: Response): Promise<vo
     Exercise.find({ deletedAt: null }).sort({ order: 1, exerciseNumber: 1 }).lean(),
   ]);
 
-  res.json({
-    data: {
-      classes,
-      subjects,
-      chapters,
-      exercises,
-    },
-  });
+  // Group children by parent id so the client gets a ready-to-render nested tree:
+  // classes[] -> subjects[] -> chapters[] -> exercises[]
+  const groupBy = <T extends Record<string, any>>(items: T[], key: string) => {
+    const map = new Map<string, T[]>();
+    for (const item of items) {
+      const parentId = item[key] ? String(item[key]) : '';
+      const bucket = map.get(parentId);
+      if (bucket) bucket.push(item);
+      else map.set(parentId, [item]);
+    }
+    return map;
+  };
+
+  const exercisesByChapter = groupBy(exercises, 'chapterId');
+  const chaptersBySubject = groupBy(chapters, 'subjectId');
+  const subjectsByClass = groupBy(subjects, 'classLevelId');
+
+  const tree = classes.map((cls) => ({
+    ...cls,
+    subjects: (subjectsByClass.get(String(cls._id)) || []).map((sub) => ({
+      ...sub,
+      chapters: (chaptersBySubject.get(String(sub._id)) || []).map((ch) => ({
+        ...ch,
+        exercises: exercisesByChapter.get(String(ch._id)) || [],
+      })),
+    })),
+  }));
+
+  res.json({ data: tree });
 }
 
 const ReorderSchema = z.object({
