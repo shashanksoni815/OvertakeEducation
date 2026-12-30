@@ -13,7 +13,7 @@
       "buildCommand": "npm run build:vercel",
       "entrypoint": "server/index.ts",
       "functions": {
-        "server/index.ts": {
+        "**/*": {
           "includeFiles": "dist/client/**"
         }
       },
