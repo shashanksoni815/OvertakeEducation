@@ -110,6 +110,35 @@ function hasFileExtension(pathname: string): boolean {
   return /\.[a-zA-Z0-9]{1,8}$/.test(lastSegment)
 }
 
+/**
+ * Serves base64-embedded build files. Hashed /assets are immutable; s-maxage lets
+ * Vercel's CDN cache every file so the function rarely serves them twice.
+ */
+function createEmbeddedStaticMiddleware(files: Record<string, string>) {
+  const decoded = new Map<string, Buffer>()
+  return (req: Request, res: Response, next: NextFunction) => {
+    if (req.method !== 'GET' && req.method !== 'HEAD') return next()
+    const encoded = Object.prototype.hasOwnProperty.call(files, req.path) ? files[req.path] : undefined
+    if (encoded === undefined) return next()
+    let body = decoded.get(req.path)
+    if (!body) {
+      body = Buffer.from(encoded, 'base64')
+      decoded.set(req.path, body)
+    }
+    const isServiceWorker = req.path === '/sw.js' || req.path.startsWith('/workbox-')
+    res.setHeader(
+      'Cache-Control',
+      req.path.startsWith('/assets/')
+        ? 'public, max-age=31536000, s-maxage=31536000, immutable'
+        : isServiceWorker
+          ? 'public, max-age=0, must-revalidate'
+          : 'public, max-age=3600, s-maxage=86400',
+    )
+    res.type(path.extname(req.path))
+    res.send(body)
+  }
+}
+
 function isIndexingAllowed(): boolean {
   if (process.env.ALLOW_INDEXING === 'true') return true
   if (process.env.ALLOW_INDEXING === 'false') return false
@@ -295,6 +324,10 @@ export async function createSsrServer(options: CreateSsrServerOptions = {}): Pro
     })
     app.use(vite.middlewares)
   } else if (isProd) {
+    // Vercel: built client files ride inside the function bundle (see scripts/prepare-vercel.mjs)
+    if (generatedBundle?.staticFiles) {
+      app.use(createEmbeddedStaticMiddleware(generatedBundle.staticFiles))
+    }
     const clientDistDir = path.join(rootDir, 'dist', 'client')
     const assetsDir = path.join(clientDistDir, 'assets')
     if (fs.existsSync(assetsDir)) {
